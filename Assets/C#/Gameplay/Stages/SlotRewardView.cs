@@ -21,7 +21,6 @@ public class SlotRewardView : MonoBehaviour
     [SerializeField, Range(0.1f, 0.3f)] private float spacing = 0.16f;
     [SerializeField, Range(0.5f, 0.9f)] private float rowY = 0.735f;
     [SerializeField] private float pitch = 12f;
-    [SerializeField] private float sideTilt = 6f;
     [SerializeField, Min(0.1f)] private float cardDepth = 0.6f;
     [SerializeField, Min(0.01f)] private float appearanceTime = 0.28f;
     [SerializeField, Min(0.01f)] private float burnTime = 0.85f;
@@ -41,6 +40,7 @@ public class SlotRewardView : MonoBehaviour
     [SerializeField] private AnimationCurve ease = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     private const float CardAspect = 0.7086f;
+    private const float PayoutDepthStep = 0.004f;
 
     private sealed class DisplayCard
     {
@@ -63,6 +63,7 @@ public class SlotRewardView : MonoBehaviour
     }
 
     private readonly List<DisplayCard> rewards = new();
+    private readonly Vector3[] centerCorners = new Vector3[4];
     private SlotRewardStage stage;
     private HandCarouselInstaller installer;
     private CameraLook look;
@@ -292,7 +293,7 @@ public class SlotRewardView : MonoBehaviour
             CenterFacing(), approach);
 
         SetPose(dragged, Vector2.Lerp(screen, destination, amount), Mathf.Lerp(previousHeight, height, amount),
-            depth, 0f, 1f, Quaternion.Slerp(card.rotation, facing, amount));
+            depth, 1f, Quaternion.Slerp(card.rotation, facing, amount));
     }
 
     private void Grab(Vector2 pointer)
@@ -379,7 +380,7 @@ public class SlotRewardView : MonoBehaviour
         replacementId = currentId;
         ShadeCenter(Carousel.CenterView, 0f);
         discarded = CreateCard(-1, card.Data);
-        SetPose(discarded, ScreenCenter(previewView), CenterHeight(), cardDepth, 0f, 1f);
+        SetPose(discarded, ScreenCenter(previewView), CenterHeight(), cardDepth, 1f);
     }
 
     private void ShadeCenter(RectTransform view, float alpha)
@@ -414,7 +415,7 @@ public class SlotRewardView : MonoBehaviour
             }
 
             Vector2 point = ScreenCenter(previewView);
-            SetPose(discarded, point, ScreenHeightOf(previewView), cardDepth, 0f, amount);
+            SetPose(discarded, point, ScreenHeightOf(previewView), cardDepth, amount);
             Vector2 actual = viewCamera.WorldToScreenPoint(discarded.Transform.position);
             if ((actual - point).sqrMagnitude < 4f)
                 ClearPreview();
@@ -430,7 +431,7 @@ public class SlotRewardView : MonoBehaviour
 
         Vector2 previewPoint = (Vector2)screen - Vector2.up * (Screen.height * trashCardHeight * 0.28f);
         float previewDepth = Mathf.Max(viewCamera.nearClipPlane + 0.1f, screen.z - 0.08f);
-        SetPose(discarded, previewPoint, trashCardHeight, previewDepth, 0f, amount);
+        SetPose(discarded, previewPoint, trashCardHeight, previewDepth, amount);
         trash.gameObject.SetActive(true);
         trash.position = screen;
     }
@@ -561,40 +562,71 @@ public class SlotRewardView : MonoBehaviour
             : (Vector2)viewCamera.WorldToScreenPoint(stage.TableHole.position);
         float travel = ease.Evaluate(Mathf.InverseLerp(0.16f, 1f, progress));
         float growth = ease.Evaluate(progress);
-        float height = Mathf.Lerp(rewardHeight * 0.22f, rewardHeight, growth);
+        Rect rowCard = RewardCardScreenRect();
+        float height = rowCard.height / Screen.height * Mathf.Lerp(0.22f, 1f, growth);
 
         for (int i = 0; i < rewards.Count; i++)
         {
             float side = i - (rewards.Count - 1) * 0.5f;
             Vector2 start = originPoint + Vector2.right * (side * Screen.height * 0.025f);
-            Vector2 position = Vector2.Lerp(start, NormalizedPoint(i, rewards.Count), travel);
-            SetPose(rewards[i], position, height, Mathf.Lerp(startDepth, cardDepth, travel),
-                side * travel, 1f);
+            Vector2 position = Vector2.Lerp(start, RewardPoint(i, rewards.Count, rowCard), travel);
+            float depth = Mathf.Lerp(startDepth, cardDepth, travel) + i * PayoutDepthStep;
+            SetPose(rewards[i], position, height, depth, 1f, viewCamera.transform.rotation);
         }
     }
 
     private void LayoutRewards(float amount)
     {
         int count = rewards.Count - (dragged != null ? 1 : 0);
+        Rect rowCard = RewardCardScreenRect();
         int i = 0;
         foreach (DisplayCard card in rewards)
         {
             if (card == dragged)
                 continue;
 
-            float side = i - (count - 1) * 0.5f;
-            SetPose(card, NormalizedPoint(i, count), rewardHeight, cardDepth, side, amount);
+            SetPose(card, RewardPoint(i, count, rowCard), rowCard.height / Screen.height, cardDepth,
+                amount, viewCamera.transform.rotation);
             i++;
         }
     }
 
-    private Vector2 NormalizedPoint(int index, int count)
+    private Rect RewardCardScreenRect()
+    {
+        RectTransform center = Carousel.CenterView;
+        if (center != null)
+        {
+            center.GetWorldCorners(centerCorners);
+            Vector2 min = viewCamera.WorldToScreenPoint(centerCorners[0]);
+            Vector2 max = min;
+            for (int i = 1; i < centerCorners.Length; i++)
+            {
+                Vector2 point = viewCamera.WorldToScreenPoint(centerCorners[i]);
+                min = Vector2.Min(min, point);
+                max = Vector2.Max(max, point);
+            }
+
+            float projectedHeight = max.y - min.y;
+            if (projectedHeight > 0f)
+            {
+                float projectedWidth = projectedHeight * CardAspect;
+                float centerX = (min.x + max.x) * 0.5f;
+                return new Rect(centerX - projectedWidth * 0.5f, min.y, projectedWidth, projectedHeight);
+            }
+        }
+
+        float height = rewardHeight * Screen.height;
+        float width = height * CardAspect;
+        return new Rect(Carousel.CenterPoint(viewCamera) - new Vector2(width, height) * 0.5f,
+            new Vector2(width, height));
+    }
+
+    private Vector2 RewardPoint(int index, int count, Rect rowCard)
     {
         float side = index - (count - 1) * 0.5f;
-        float x = Carousel.CenterPoint(viewCamera).x + side * Mathf.Min(Screen.width * spacing,
-            Screen.height * (rewardHeight * CardAspect + 0.045f));
-
-        return new Vector2(x, Screen.height * rowY);
+        float gap = Mathf.Min(Screen.width * spacing * 0.2f, Screen.height * 0.045f);
+        float rowTop = Screen.height * (rowY + rewardHeight * 0.5f);
+        return new Vector2(rowCard.center.x + side * (rowCard.width + gap), rowTop - rowCard.height * 0.5f);
     }
 
     private float WorldHeight(float depth)
@@ -604,12 +636,12 @@ public class SlotRewardView : MonoBehaviour
         return Vector3.Distance(bottom, top);
     }
 
-    private void SetPose(DisplayCard card, Vector2 screen, float height, float depth, float side, float amount,
+    private void SetPose(DisplayCard card, Vector2 screen, float height, float depth, float amount,
         Quaternion? facing = null)
     {
         Vector3 point = viewCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
         float worldHeight = height * WorldHeight(depth);
-        Quaternion rotation = facing ?? viewCamera.transform.rotation * Quaternion.Euler(pitch, -side * sideTilt, 0f);
+        Quaternion rotation = facing ?? viewCamera.transform.rotation * Quaternion.Euler(pitch, 0f, 0f);
         Transform root = card.Transform;
         root.SetPositionAndRotation(Vector3.Lerp(root.position, point, amount),
             Quaternion.Slerp(root.rotation, rotation, amount));

@@ -20,6 +20,7 @@ public class SlotRewardView : MonoBehaviour
     [SerializeField, Range(0.1f, 0.4f)] private float rewardHeight = 0.273f;
     [SerializeField, Range(0.1f, 0.3f)] private float spacing = 0.16f;
     [SerializeField, Range(0.5f, 0.9f)] private float rowY = 0.735f;
+    [SerializeField, Range(0f, 20f)] private float rewardPitch = 12f;
     [SerializeField] private float pitch = 12f;
     [SerializeField, Min(0.1f)] private float cardDepth = 0.6f;
     [SerializeField, Min(0.01f)] private float appearanceTime = 0.28f;
@@ -93,6 +94,8 @@ public class SlotRewardView : MonoBehaviour
     private Coroutine animation;
 
     public bool IsConfigured => cardShader != null && emptyDissolveMaterial != null;
+
+    private Quaternion RewardFacing => viewCamera.transform.rotation * Quaternion.Euler(rewardPitch, 0f, 0f);
 
     private CardCarouselController Carousel => installer.Hand.Carousel;
 
@@ -571,7 +574,7 @@ public class SlotRewardView : MonoBehaviour
             Vector2 start = originPoint + Vector2.right * (side * Screen.height * 0.025f);
             Vector2 position = Vector2.Lerp(start, RewardPoint(i, rewards.Count, rowCard), travel);
             float depth = Mathf.Lerp(startDepth, cardDepth, travel) + i * PayoutDepthStep;
-            SetPose(rewards[i], position, height, depth, 1f, viewCamera.transform.rotation);
+            SetPose(rewards[i], position, height, depth, 1f, RewardFacing);
         }
     }
 
@@ -586,7 +589,7 @@ public class SlotRewardView : MonoBehaviour
                 continue;
 
             SetPose(card, RewardPoint(i, count, rowCard), rowCard.height / Screen.height, cardDepth,
-                amount, viewCamera.transform.rotation);
+                amount, RewardFacing);
             i++;
         }
     }

@@ -10,6 +10,33 @@ namespace CardCarouselUI
         private readonly CardCarouselController carousel;
         private readonly RectTransform cardParent;
         private readonly IPopup popup;
+        private IReadOnlyList<HandCardInfo> slotHand;
+
+        public CardCarouselController Carousel => carousel;
+
+        public uint SlotCenterId =>
+            slotHand != null && carousel.CurrentIndex < slotHand.Count
+                ? slotHand[carousel.CurrentIndex].NetId
+                : 0;
+
+        public void RefreshSlotHand(uint focusId)
+        {
+            slotHand = source.GetCards();
+            List<RectTransform> views = CreateCards(slotHand);
+            int focus = 0;
+            for (int i = 0; i < slotHand.Count; i++)
+            {
+                if (slotHand[i].NetId == focusId)
+                    focus = i;
+            }
+
+            carousel.SetCards(views, focus);
+        }
+
+        public void EndSlotHand()
+        {
+            slotHand = null;
+        }
 
         public HandCarouselController(
             IHandSource source,

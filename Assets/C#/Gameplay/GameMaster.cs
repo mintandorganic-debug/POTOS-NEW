@@ -18,6 +18,7 @@ public class GameMaster : NetworkBehaviour, IAttackSelectionContext, IAccessoryT
         Dice
     }
 
+    [SerializeField] private SlotRewardStage slotRewards;
     [SerializeField] private SpawnpointCalculator spawnpointCalculator;
     [SerializeField] private float loadTimeout = 30f;
 
@@ -265,7 +266,7 @@ public class GameMaster : NetworkBehaviour, IAttackSelectionContext, IAccessoryT
                 {
                     new CardAttackStage(),
                     dice,
-                    new SlotStage()
+                    new SlotStage(slotRewards)
                 });
 
         turns.TurnBegan +=
@@ -429,6 +430,9 @@ public class GameMaster : NetworkBehaviour, IAttackSelectionContext, IAccessoryT
             StopCoroutine(idleAudioRoutine);
             idleAudioRoutine = null;
         }
+
+        if (currentStage == TurnStage.Slot && slotRewards != null && slotRewards.Finish())
+            return;
 
         if (stages != null &&
             stages.IsActive)

@@ -1,10 +1,8 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.VFX;
 
 [ExecuteAlways]
-public class DissolveVFXController : MonoBehaviour
-{
+public class DissolveVFXController : MonoBehaviour {
     [Header("Materials")]
     [SerializeField] private Material centerMaterial;
     [SerializeField] private bool enableLeftPart = true;
@@ -12,6 +10,7 @@ public class DissolveVFXController : MonoBehaviour
     [SerializeField] private bool enableRightPart = true;
     [SerializeField] private Material rightMaterial;
     [SerializeField] private VisualEffect visualEffect;
+
 
     [Header("Animation")]
     [SerializeField, Range(0f, 1f)] private float animateProgress = 0f;
@@ -60,10 +59,7 @@ public class DissolveVFXController : MonoBehaviour
     private float previousAnimateProgress;
     private float particleDirection = 1f;
 
-    private Coroutine animationRoutine;
-
-    private void OnEnable()
-    {
+    private void OnEnable() {
         CacheIDs();
 
         previousAnimateProgress = animateProgress;
@@ -71,385 +67,147 @@ public class DissolveVFXController : MonoBehaviour
         ApplyValues();
     }
 
-    private void OnDisable()
-    {
-        StopManualAnimation();
-    }
-
-    private void OnValidate()
-    {
+    private void OnValidate() {
         CacheIDs();
         ApplyValues();
     }
 
-    private void CacheIDs()
-    {
-        dissolveProgressID =
-            Shader.PropertyToID(
-                dissolveProgressProperty);
+    private void CacheIDs() {
+        dissolveProgressID = Shader.PropertyToID(dissolveProgressProperty);
     }
 
-    private void Update()
-    {
-        if (Application.isPlaying &&
-            doUNeedAnimate &&
-            animationRoutine == null)
+    private void Update() {
+        if (playingOnce)
         {
-            float safeDuration =
-                Mathf.Max(duration, 0.0001f);
+            animateProgress = Mathf.MoveTowards(
+                animateProgress,
+                animationTarget,
+                Time.deltaTime / Mathf.Max(duration, 0.0001f));
+            playingOnce = animateProgress != animationTarget;
+        }
+        else if (Application.isPlaying && doUNeedAnimate) {
+            float safeDuration = Mathf.Max(duration, 0.0001f);
+            float safePause = Mathf.Max(startEndPause, 0f);
 
-            float safePause =
-                Mathf.Max(startEndPause, 0f);
+            float cycleDuration = safeDuration * 2f + safePause * 2f;
+            float cycleTime = Time.time % cycleDuration;
 
-            float cycleDuration =
-                safeDuration * 2f +
-                safePause * 2f;
-
-            float cycleTime =
-                Time.time % cycleDuration;
-
-            if (cycleTime < safeDuration)
-            {
-                animateProgress =
-                    cycleTime / safeDuration;
-            }
-            else if (cycleTime <
-                     safeDuration + safePause)
-            {
+            if (cycleTime < safeDuration) {
+                animateProgress = cycleTime / safeDuration;
+            } else if (cycleTime < safeDuration + safePause) {
                 animateProgress = 1f;
-            }
-            else if (cycleTime <
-                     safeDuration * 2f +
-                     safePause)
-            {
-                float reverseTime =
-                    cycleTime -
-                    safeDuration -
-                    safePause;
-
-                animateProgress =
-                    1f -
-                    reverseTime / safeDuration;
-            }
-            else
-            {
+            } else if (cycleTime < safeDuration * 2f + safePause) {
+                float reverseTime = cycleTime - safeDuration - safePause;
+                animateProgress = 1f - reverseTime / safeDuration;
+            } else {
                 animateProgress = 0f;
             }
         }
 
         UpdateParticleDirection();
         ApplyValues();
-    }
 
-    // =========================================================
-    // MANUAL ANIMATION
-    // =========================================================
+    }
 
     [ContextMenu("Play Assemble")]
     public void PlayAssemble()
     {
-        StartManualAnimation(
-            0f,
-            1f,
-            1f);
+        BeginAnimation(0f, 1f);
     }
 
     [ContextMenu("Play Dissolve")]
     public void PlayDissolve()
     {
-        StartManualAnimation(
-            1f,
-            0f,
-            -1f);
+        BeginAnimation(1f, 0f);
     }
 
-    private void StartManualAnimation(
-        float start,
-        float end,
-        float direction)
+    private float animationTarget;
+    private bool playingOnce;
+
+    private void BeginAnimation(float from, float to)
     {
         doUNeedAnimate = false;
-
-        StopManualAnimation();
-
-        animateProgress = start;
-        previousAnimateProgress = start;
-        particleDirection = direction;
-
+        animateProgress = Application.isPlaying ? from : to;
+        previousAnimateProgress = animateProgress;
+        particleDirection = Mathf.Sign(to - from);
+        animationTarget = to;
+        playingOnce = Application.isPlaying;
         ApplyValues();
-
-        if (Application.isPlaying)
-        {
-            animationRoutine =
-                StartCoroutine(
-                    AnimateOnce(
-                        start,
-                        end));
-        }
-        else
-        {
-            animateProgress = end;
-            previousAnimateProgress = end;
-
-            ApplyValues();
-        }
     }
 
-    private IEnumerator AnimateOnce(
-        float start,
-        float end)
-    {
-        float elapsed = 0f;
-
-        float safeDuration =
-            Mathf.Max(
-                duration,
-                0.0001f);
-
-        while (elapsed < safeDuration)
-        {
-            elapsed += Time.deltaTime;
-
-            float t =
-                Mathf.Clamp01(
-                    elapsed / safeDuration);
-
-            animateProgress =
-                Mathf.Lerp(
-                    start,
-                    end,
-                    t);
-
-            ApplyValues();
-
-            yield return null;
-        }
-
-        animateProgress = end;
-        previousAnimateProgress = end;
-
-        ApplyValues();
-
-        animationRoutine = null;
-    }
-
-    private void StopManualAnimation()
-    {
-        if (animationRoutine == null)
-            return;
-
-        StopCoroutine(animationRoutine);
-        animationRoutine = null;
-    }
-
-    // =========================================================
-    // PARTICLE DIRECTION
-    // =========================================================
-
-    private void UpdateParticleDirection()
-    {
-        if (animateProgress >
-            previousAnimateProgress)
-        {
+    private void UpdateParticleDirection() {
+        if (animateProgress > previousAnimateProgress) {
             particleDirection = 1f;
-        }
-        else if (animateProgress <
-                 previousAnimateProgress)
-        {
+        } else if (animateProgress < previousAnimateProgress) {
             particleDirection = -1f;
         }
 
-        previousAnimateProgress =
-            animateProgress;
+        previousAnimateProgress = animateProgress;
     }
 
-    // =========================================================
-    // APPLY
-    // =========================================================
+    private void ApplyValues() {
+        float centerParticleProgress = GetParticleProgress(centerFlyStart, centerFlyEnd);
+        float leftParticleProgress = enableLeftPart ? GetParticleProgress(leftFlyStart, leftFlyEnd) : 0f;
+        float rightParticleProgress = enableRightPart ? GetParticleProgress(rightFlyStart, rightFlyEnd) : 0f;
 
-    private void ApplyValues()
-    {
-        float centerParticleProgress =
-            GetParticleProgress(
-                centerFlyStart,
-                centerFlyEnd);
+        float centerVelocityProgress = GetVelocityProgress(centerParticleProgress);
+        float leftVelocityProgress = enableLeftPart ? GetVelocityProgress(leftParticleProgress) : 0f;
+        float rightVelocityProgress = enableRightPart ? GetVelocityProgress(rightParticleProgress) : 0f;
 
-        float leftParticleProgress =
-            enableLeftPart
-                ? GetParticleProgress(
-                    leftFlyStart,
-                    leftFlyEnd)
-                : 0f;
+        float centerDissolveProgress = GetDissolveProgress(centerDissolveStart, centerDissolveEnd);
+        float leftDissolveProgress = enableLeftPart ? GetDissolveProgress(leftDissolveStart, leftDissolveEnd) : 0f;
+        float rightDissolveProgress = enableRightPart ? GetDissolveProgress(rightDissolveStart, rightDissolveEnd) : 0f;
 
-        float rightParticleProgress =
-            enableRightPart
-                ? GetParticleProgress(
-                    rightFlyStart,
-                    rightFlyEnd)
-                : 0f;
-
-        float centerVelocityProgress =
-            GetVelocityProgress(
-                centerParticleProgress);
-
-        float leftVelocityProgress =
-            enableLeftPart
-                ? GetVelocityProgress(
-                    leftParticleProgress)
-                : 0f;
-
-        float rightVelocityProgress =
-            enableRightPart
-                ? GetVelocityProgress(
-                    rightParticleProgress)
-                : 0f;
-
-        float centerDissolveProgress =
-            GetDissolveProgress(
-                centerDissolveStart,
-                centerDissolveEnd);
-
-        float leftDissolveProgress =
-            enableLeftPart
-                ? GetDissolveProgress(
-                    leftDissolveStart,
-                    leftDissolveEnd)
-                : 0f;
-
-        float rightDissolveProgress =
-            enableRightPart
-                ? GetDissolveProgress(
-                    rightDissolveStart,
-                    rightDissolveEnd)
-                : 0f;
-
-        SetMaterialProgress(
-            centerMaterial,
-            centerDissolveProgress);
-
-        SetMaterialProgress(
-            leftMaterial,
-            leftDissolveProgress);
-
-        SetMaterialProgress(
-            rightMaterial,
-            rightDissolveProgress);
+        SetMaterialProgress(centerMaterial, centerDissolveProgress);
+        SetMaterialProgress(leftMaterial, leftDissolveProgress);
+        SetMaterialProgress(rightMaterial, rightDissolveProgress);
 
         if (visualEffect == null)
             return;
 
-        SetVfxFloat(
-            vfxParticleDirectionProperty,
-            particleDirection);
+        // Particle movement
+        visualEffect.SetFloat(vfxParticleDirectionProperty, particleDirection);
 
-        bool isForward =
-            particleDirection > 0f;
+        bool isForward = particleDirection > 0f;
+        bool isReverse = particleDirection < 0f;
 
-        bool isReverse =
-            particleDirection < 0f;
+        visualEffect.SetBool(vfxForwardDirectionProperty, isForward);
+        visualEffect.SetBool(vfxReverseDirectionProperty, isReverse);
 
-        SetVfxBool(
-            vfxForwardDirectionProperty,
-            isForward);
+        visualEffect.SetFloat(vfxCenterParticleProgressProperty, centerParticleProgress);
+        visualEffect.SetFloat(vfxLeftParticleProgressProperty, leftParticleProgress);
+        visualEffect.SetFloat(vfxRightParticleProgressProperty, rightParticleProgress);
 
-        SetVfxBool(
-            vfxReverseDirectionProperty,
-            isReverse);
+        visualEffect.SetFloat(vfxCenterVelocityProperty, centerVelocityProgress);
+        visualEffect.SetFloat(vfxLeftVelocityProperty, leftVelocityProgress);
+        visualEffect.SetFloat(vfxRightVelocityProperty, rightVelocityProgress);
 
-        SetVfxFloat(
-            vfxCenterParticleProgressProperty,
-            centerParticleProgress);
+        visualEffect.SetFloat(vfxSpawnRateProperty, spawnRate);
 
-        SetVfxFloat(
-            vfxLeftParticleProgressProperty,
-            leftParticleProgress);
-
-        SetVfxFloat(
-            vfxRightParticleProgressProperty,
-            rightParticleProgress);
-
-        SetVfxFloat(
-            vfxCenterVelocityProperty,
-            centerVelocityProgress);
-
-        SetVfxFloat(
-            vfxLeftVelocityProperty,
-            leftVelocityProgress);
-
-        SetVfxFloat(
-            vfxRightVelocityProperty,
-            rightVelocityProgress);
-
-        SetVfxFloat(
-            vfxSpawnRateProperty,
-            spawnRate);
     }
 
-    private void SetVfxFloat(
-        string propertyName,
-        float value)
-    {
-        if (visualEffect.HasFloat(propertyName))
-            visualEffect.SetFloat(propertyName, value);
-    }
+    private float GetParticleProgress(float start, float end) {
+        float sequenceProgress = GetSequenceProgress();
 
-    private void SetVfxBool(
-        string propertyName,
-        bool value)
-    {
-        if (visualEffect.HasBool(propertyName))
-            visualEffect.SetBool(propertyName, value);
-    }
-
-    private float GetParticleProgress(
-        float start,
-        float end)
-    {
-        float sequenceProgress =
-            GetSequenceProgress();
-
-        if (Mathf.Approximately(
-                start,
-                end))
-        {
-            return sequenceProgress >= end
-                ? 1f
-                : 0f;
-        }
+        if (Mathf.Approximately(start, end))
+            return sequenceProgress >= end ? 1f : 0f;
 
         return Mathf.Clamp01(
-            Mathf.InverseLerp(
-                start,
-                end,
-                sequenceProgress));
+            Mathf.InverseLerp(start, end, sequenceProgress)
+        );
     }
 
-    private float GetDissolveProgress(
-        float start,
-        float end)
-    {
-        float sequenceProgress =
-            GetSequenceProgress();
+    private float GetDissolveProgress(float start, float end) {
+        float sequenceProgress = GetSequenceProgress();
 
         float progress;
 
-        if (Mathf.Approximately(
-                start,
-                end))
-        {
-            progress =
-                sequenceProgress >= end
-                    ? 1f
-                    : 0f;
-        }
-        else
-        {
-            progress =
-                Mathf.Clamp01(
-                    Mathf.InverseLerp(
-                        start,
-                        end,
-                        sequenceProgress));
+        if (Mathf.Approximately(start, end)) {
+            progress = sequenceProgress >= end ? 1f : 0f;
+        } else {
+            progress = Mathf.Clamp01(
+                Mathf.InverseLerp(start, end, sequenceProgress)
+            );
         }
 
         return particleDirection > 0f
@@ -457,16 +215,13 @@ public class DissolveVFXController : MonoBehaviour
             : 1f - progress;
     }
 
-    private float GetSequenceProgress()
-    {
+    private float GetSequenceProgress() {
         return particleDirection > 0f
             ? animateProgress
             : 1f - animateProgress;
     }
 
-    private float GetVelocityProgress(
-        float particleProgress)
-    {
+    private float GetVelocityProgress(float particleProgress) {
         if (particleDirection > 0f)
             return particleProgress;
 
@@ -474,21 +229,14 @@ public class DissolveVFXController : MonoBehaviour
             return 0f;
 
         return Mathf.Clamp01(
-            Mathf.InverseLerp(
-                reverseHold,
-                1f,
-                particleProgress));
+            Mathf.InverseLerp(reverseHold, 1f, particleProgress)
+        );
     }
 
-    private void SetMaterialProgress(
-        Material material,
-        float progress)
-    {
+    private void SetMaterialProgress(Material material, float progress) {
         if (material == null)
             return;
 
-        material.SetFloat(
-            dissolveProgressID,
-            progress);
+        material.SetFloat(dissolveProgressID, progress);
     }
 }

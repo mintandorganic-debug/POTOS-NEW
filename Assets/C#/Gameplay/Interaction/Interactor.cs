@@ -55,8 +55,12 @@ public class Interactor : NetworkBehaviour
             $"OnStartLocalPlayer netId={netId} hudController={(hudController != null ? "ok" : "NULL")}");
     }
 
+    public bool SlotInput { get; set; }
+
     private void Update()
     {
+        if (SlotInput)
+            return;
         if (!isLocalPlayer)
             return;
 

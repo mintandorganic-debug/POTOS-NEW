@@ -56,6 +56,33 @@ public class Player : NetworkBehaviour
             ? NetworkClient.localPlayer.GetComponent<Player>()
             : null;
 
+    public Card CardTemplate => cardPrefab != null ? cardPrefab.GetComponent<Card>() : null;
+
+    [Server]
+    public Card PrepareRewardCard(int dataIndex)
+    {
+        if (CardTemplate == null)
+            return null;
+
+        Card card = Instantiate(CardTemplate);
+        if (!card.SetDataByIndex(dataIndex))
+        {
+            Destroy(card.gameObject);
+            return null;
+        }
+
+        return card;
+    }
+
+    [Server]
+    public void PlaceRewardCard(Card card, int socket)
+    {
+        card.owner = this;
+        card.SetOwner(netId, socket);
+        NetworkServer.Spawn(card.gameObject, connectionToClient);
+        card.RefreshAvailability();
+    }
+
     public int AccessoryMask => accessoryMask;
     public bool HasAnyAccessory => accessoryMask != 0;
 

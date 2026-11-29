@@ -6896,6 +6896,8 @@ GameObject:
   - component: {fileID: 1855297962}
   - component: {fileID: 1855297960}
   - component: {fileID: 1855297963}
+  - component: {fileID: 1855297964}
+  - component: {fileID: 1855297965}
   m_Layer: 0
   m_Name: GameMaster
   m_TagString: Untagged
@@ -6950,12 +6952,52 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
+  slotRewards: {fileID: 1855297964}
   spawnpointCalculator: {fileID: 739403384}
   loadTimeout: 30
   currentStage: 0
   currentPhase: 1
   currentPlayerIn: -1
   turnPressureThreshold: 20
+--- !u!114 &1855297964
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1855297959}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8ba809c035594b458785e395e8956e15, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SlotRewardStage
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  machinePrefab: {fileID: 6242093255767650912, guid: ea2bf679f2f259a44bc3e42f25b45db9, type: 3}
+  rewardView: {fileID: 1855297965}
+  tableHole: {fileID: 1021174061}
+  machineOffset: {x: 0, y: -0.19, z: 0}
+  liftDuration: 0.65
+  liftDepth: 0.7
+  emptyChance: 0.25
+  choiceTimeout: 40
+--- !u!114 &1855297965
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1855297959}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a484faa623b49a58dd628b9b8869b33, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SlotRewardView
+  emptyDissolveMaterial: {fileID: 2100000, guid: e1e4cc588e7bc304793ae70a4e957db0, type: 2}
+  blankCardTexture: {fileID: 2800000, guid: 21be12fafa4abca4f988b6fef0d86230, type: 3}
+  cardShader: {fileID: 4800000, guid: c4edd00ff2db5b24391a4fcb1762e459, type: 3}
+  trashIcon: {fileID: 3286163911610860551, guid: f148a156a9645ab49aa14508cf493079, type: 3}
 --- !u!1 &1861746397
 GameObject:
   m_ObjectHideFlags: 0

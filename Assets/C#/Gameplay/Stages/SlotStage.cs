@@ -2,20 +2,20 @@ using System;
 
 public class SlotStage : ITurnStage
 {
-    public TurnStage Id =>
-        TurnStage.Slot;
+    private readonly SlotRewardStage rewards;
 
-    public bool CanSkip =>
-        true;
-
-    public void Begin(
-        Player player,
-        Action onFinished)
+    public SlotStage(SlotRewardStage rewards)
     {
-        GameLog.Write(
-            "SlotStage",
-            $"Begin player={(player != null ? player.netId.ToString() : "NULL")}: STAGE 3 (SLOT MACHINE) IS NOT IMPLEMENTED YET, skipping to the next player");
+        this.rewards = rewards;
+    }
 
-        onFinished();
+    public TurnStage Id => TurnStage.Slot;
+
+    public bool CanSkip => true;
+
+    public void Begin(Player player, Action onFinished)
+    {
+        if (rewards == null || !rewards.Begin(player, onFinished))
+            onFinished();
     }
 }

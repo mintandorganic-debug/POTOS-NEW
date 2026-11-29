@@ -85,7 +85,6 @@ public class Card : InteractableObject
     public IReadOnlyList<CardData> AvailableTypes =>
         avalaibleCardTypes;
 
-    /// <summary>Test only: force a concrete card type.</summary>
     [Server]
     public bool SetDataByIndex(
         int index)

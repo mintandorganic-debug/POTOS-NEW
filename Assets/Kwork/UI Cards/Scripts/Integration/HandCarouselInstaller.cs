@@ -31,6 +31,30 @@ namespace CardCarouselUI
 
         private HandCarouselController controller;
         private IHandInput input;
+        private BottomSlidePopup slotPopup;
+        private CardGazeHandInput gazeInput;
+        private GraphicRaycaster handRaycaster;
+
+        public HandCarouselController Hand => controller;
+
+        public void BeginSlot()
+        {
+            controller.Close();
+            gazeInput.enabled = false;
+            handRaycaster.enabled = false;
+            controller.Carousel.SlotInput = true;
+            controller.RefreshSlotHand(0);
+            slotPopup.Show();
+        }
+
+        public void EndSlot()
+        {
+            slotPopup.Hide();
+            controller.EndSlotHand();
+            controller.Carousel.SlotInput = false;
+            handRaycaster.enabled = true;
+            gazeInput.enabled = true;
+        }
 
         private void Awake()
         {
@@ -40,6 +64,7 @@ namespace CardCarouselUI
 
             Canvas canvas = CreateCanvas();
             CanvasGroup group = CreateContentGroup(canvas.transform);
+            handRaycaster = canvas.GetComponent<GraphicRaycaster>();
 
             GameObject carouselInstance = Instantiate(carouselPrefab, group.transform);
             FitToScreenCanvas((RectTransform)carouselInstance.transform, carouselScale, verticalOffset);
@@ -56,11 +81,13 @@ namespace CardCarouselUI
 
             BottomSlidePopup popup = canvas.gameObject.AddComponent<BottomSlidePopup>();
             popup.Initialize(group, content);
+            slotPopup = popup;
 
             CardGazeHandInput gaze = canvas.gameObject.AddComponent<CardGazeHandInput>();
             gaze.SetPointerArea((RectTransform)carouselInstance.transform);
             gaze.SetOpenStateProbe(() => popup.IsVisible);
             input = gaze;
+            gazeInput = gaze;
 
             controller = new HandCarouselController(
                 new LocalPlayerHandSource(),

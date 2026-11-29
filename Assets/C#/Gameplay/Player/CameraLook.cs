@@ -236,14 +236,40 @@ public class CameraLook : NetworkBehaviour
             $"Start done netId={netId} normalFov={normalFov} targetFov={targetFov} visualYaw={visualYaw} visualPitch={visualPitch}");
     }
 
+    private Transform slotLookTarget;
+    private Quaternion beforeSlotRotation;
+
+    public float SlotLookVerticalOffset { get; set; }
+
+    public Transform SlotLookTarget
+    {
+        get => slotLookTarget;
+        set
+        {
+            if (playerCamera != null)
+            {
+                if (slotLookTarget == null && value != null)
+                    beforeSlotRotation = playerCamera.transform.localRotation;
+                else if (slotLookTarget != null && value == null)
+                    playerCamera.transform.localRotation = beforeSlotRotation;
+            }
+
+            slotLookTarget = value;
+        }
+    }
+
     private void Update()
     {
         if (!isLocalPlayer)
             return;
 
-        if (cameraLocked)
+        if (SlotLookTarget != null)
         {
-            UpdateCameraLock();
+            UpdateCameraLock(SlotLookTarget, SlotLookVerticalOffset);
+        }
+        else if (cameraLocked)
+        {
+            UpdateCameraLock(cameraLockTarget);
         }
         else
         {
@@ -328,16 +354,16 @@ public class CameraLook : NetworkBehaviour
         }
     }
 
-    private void UpdateCameraLock()
+    private void UpdateCameraLock(Transform target, float verticalOffset = 0f)
     {
-        if (cameraLockTarget == null ||
+        if (target == null ||
             playerCamera == null)
         {
             return;
         }
 
         Vector3 direction =
-            cameraLockTarget.position -
+            target.position + Vector3.up * verticalOffset -
             playerCamera.transform.position;
 
         if (direction.sqrMagnitude <=

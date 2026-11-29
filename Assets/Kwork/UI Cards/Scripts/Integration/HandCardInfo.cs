@@ -19,9 +19,11 @@ namespace CardCarouselUI
             string description,
             HandCardCategory category,
             Action<bool> hoverChanged,
-            Func<bool> activated)
+            Func<bool> activated,
+            uint netId = 0)
         {
             Id = id;
+            NetId = netId;
             Art = art;
             Description = description;
             Category = category;
@@ -30,6 +32,7 @@ namespace CardCarouselUI
         }
 
         public string Id { get; }
+        public uint NetId { get; }
         public Sprite Art { get; }
         public string Description { get; }
         public HandCardCategory Category { get; }

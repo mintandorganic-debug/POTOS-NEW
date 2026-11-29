@@ -74,6 +74,39 @@ namespace CardCarouselUI
         private readonly List<CardHover> cardHovers = new();
     
         public bool IsMoving => isMoving;
+        public bool SlotInput { get; set; }
+        public RectTransform CenterView => cards.Count > 0 ? cards[currentIndex] : null;
+
+        public Vector2 CenterPoint(Camera camera)
+        {
+            return RectTransformUtility.WorldToScreenPoint(
+                camera, transform.TransformPoint(centerPosition));
+        }
+
+        public int SideAt(Vector2 pointer, Camera camera)
+        {
+            if (cards.Count < 2 || isMoving)
+                return 0;
+
+            int right = GetNextIndex(currentIndex);
+            int left = GetPreviousIndex(currentIndex);
+
+            if (cards[right].gameObject.activeSelf &&
+                RectTransformUtility.RectangleContainsScreenPoint(cards[right], pointer, camera))
+                return 1;
+
+            if (cards[left].gameObject.activeSelf &&
+                RectTransformUtility.RectangleContainsScreenPoint(cards[left], pointer, camera))
+                return -1;
+
+            return 0;
+        }
+
+        public void ScrollSlotHand(int direction)
+        {
+            if (SlotInput && cards.Count > 1 && !isMoving && direction != 0)
+                ScrollTo(direction);
+        }
         public int CurrentIndex => currentIndex;
         public IReadOnlyList<RectTransform> Cards => cards;
 
@@ -109,7 +142,7 @@ namespace CardCarouselUI
                 RebuildCache();
         }
 
-        public void SetCards(IReadOnlyList<RectTransform> newCards)
+        public void SetCards(IReadOnlyList<RectTransform> newCards, int focus = 0)
         {
             StopAllCoroutines();
             isMoving = false;
@@ -125,7 +158,7 @@ namespace CardCarouselUI
             cards.Clear();
             cards.AddRange(newCards);
 
-            currentIndex = 0;
+            currentIndex = focus;
             selection = Selection.Card;
 
             if (comboController != null)
@@ -166,7 +199,7 @@ namespace CardCarouselUI
 
         private void Update()
         {
-            if (isMoving || isFlyingOut || cards.Count < 2)
+            if (SlotInput || isMoving || isFlyingOut || cards.Count < 2)
                 return;
 
             if (WasPressed(leftKeyCode))

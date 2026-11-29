@@ -1,4 +1,4 @@
-using System;
+using Mirror;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,29 +12,29 @@ namespace CardCarouselUI
                 "LocalPlayerHandSource",
                 "GetCards collecting local hand cards");
 
-            global::Card[] cards =
-                UnityEngine.Object.FindObjectsByType<global::Card>();
-
-            Array.Sort(cards, CompareByNetId);
-
-            List<HandCardInfo> hand = new List<HandCardInfo>();
-
-            foreach (global::Card card in cards)
+            List<global::Card> cards = new();
+            foreach (NetworkIdentity identity in NetworkClient.spawned.Values)
             {
-                if (LocalHandCardFilter.IsInLocalHand(card))
-                    hand.Add(ToInfo(card));
+                if (identity.TryGetComponent(out global::Card card) && LocalHandCardFilter.IsInLocalHand(card))
+                    cards.Add(card);
             }
+
+            cards.Sort(CompareBySocket);
+            List<HandCardInfo> hand = new(cards.Count);
+            foreach (global::Card card in cards)
+                hand.Add(ToInfo(card));
 
             global::GameLog.Write(
                 "LocalPlayerHandSource",
-                $"GetCards sceneCards={cards.Length} localHandCards={hand.Count}");
+                $"GetCards localHandCards={hand.Count}");
 
             return hand;
         }
 
-        private static int CompareByNetId(global::Card first, global::Card second)
+        private static int CompareBySocket(global::Card first, global::Card second)
         {
-            return first.netId.CompareTo(second.netId);
+            int order = first.SocketIndex.CompareTo(second.SocketIndex);
+            return order != 0 ? order : first.netId.CompareTo(second.netId);
         }
 
         private static HandCardInfo ToInfo(global::Card card)
@@ -58,7 +58,8 @@ namespace CardCarouselUI
                         $"Card activated from hand card={(card != null ? card.name : "NULL")} netId={(card != null ? card.netId.ToString() : "NULL")}");
 
                     return card != null && card.PlayFromHand();
-                });
+                },
+                card.netId);
         }
 
         private static HandCardCategory ToCategory(global::Card.CardClass cardClass)

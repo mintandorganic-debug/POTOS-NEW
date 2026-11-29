@@ -32,6 +32,11 @@ public class SlotMachine : MonoBehaviour, ISpinController, ITargetEventAction
     [Header("Table presentation")]
     [SerializeField] private Transform model;
     [SerializeField] private GameObject demoHand;
+    [SerializeField] private Renderer payoutTray;
+
+    public Vector3 PayoutPosition => payoutTray != null
+        ? payoutTray.bounds.center - transform.root.forward * 0.04f + Vector3.up * 0.02f
+        : transform.position;
 
     [Header("Carousels")]
     [SerializeField] private List<Carousel> carousels = new();

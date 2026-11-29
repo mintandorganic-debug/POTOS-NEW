@@ -1078,6 +1078,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SlotMachine
   model: {fileID: 4433128364498371879}
+  payoutTray: {fileID: 4235374877693082450}
   demoHand: {fileID: 8034674970947397300}
   carousels:
   - scrollRect: {fileID: 1556331197051274631}

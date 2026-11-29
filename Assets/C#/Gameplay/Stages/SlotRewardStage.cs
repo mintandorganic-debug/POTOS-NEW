@@ -256,13 +256,14 @@ public class SlotRewardStage : NetworkBehaviour
         float spinDeadline = Time.time + machine.MaximumSpinDuration + 0.5f;
         yield return new WaitWhile(() => machine != null && machine.IsSpinning && Time.time < spinDeadline);
         yield return new WaitForSeconds(resultHold);
+        if (isRecipient)
+            rewardView.Reveal(requestRound, cards, machine.PayoutPosition, liftDuration);
+
         yield return MoveLift(lift, raised, lowered);
 
         Destroy(machineInstance);
         machineInstance = null;
         machineAnimation = null;
-        if (isRecipient)
-            rewardView.Reveal(requestRound, cards);
     }
 
     private IEnumerator MoveLift(Transform lift, Vector3 from, Vector3 to)

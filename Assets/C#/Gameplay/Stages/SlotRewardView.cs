@@ -21,7 +21,7 @@ public class SlotRewardView : MonoBehaviour
     [SerializeField, Range(0.1f, 0.3f)] private float spacing = 0.16f;
     [SerializeField, Range(0.5f, 0.9f)] private float rowY = 0.735f;
     [SerializeField] private float pitch = 12f;
-    [SerializeField] private float sideTilt = 12f;
+    [SerializeField] private float sideTilt = 6f;
     [SerializeField, Min(0.1f)] private float cardDepth = 0.6f;
     [SerializeField, Min(0.01f)] private float appearanceTime = 0.28f;
     [SerializeField, Min(0.01f)] private float burnTime = 0.85f;
@@ -144,27 +144,27 @@ public class SlotRewardView : MonoBehaviour
         stage.CmdSpin(round);
     }
 
-    public void Reveal(uint requestRound, CardData[] cards)
+    public void Reveal(uint requestRound, CardData[] cards, Vector3 payoutPosition, float loweringTime)
     {
         if (round != requestRound || interaction != Interaction.Spinning)
             return;
 
         interaction = Interaction.Revealing;
-        animation = StartCoroutine(RevealCards(cards));
+        animation = StartCoroutine(RevealCards(cards, payoutPosition, loweringTime));
     }
 
-    private IEnumerator RevealCards(CardData[] cards)
+    private IEnumerator RevealCards(CardData[] cards, Vector3 payoutPosition, float loweringTime)
     {
         for (int i = 0; i < cards.Length; i++)
         {
             DisplayCard card = CreateCard(i, cards[i]);
             rewards.Add(card);
-            SetPose(card, NormalizedPoint(i, cards.Length), 0.01f, cardDepth, 0f, 1f);
         }
 
-        for (float t = 0f; t < appearanceTime; t += Time.unscaledDeltaTime)
+        float flightTime = loweringTime + appearanceTime;
+        for (float elapsed = 0f; elapsed < flightTime; elapsed += Time.deltaTime)
         {
-            LayoutRewards(1f, ease.Evaluate(t / appearanceTime));
+            LayoutPayout(payoutPosition, elapsed / flightTime);
             yield return null;
         }
         LayoutRewards(1f);
@@ -551,7 +551,29 @@ public class SlotRewardView : MonoBehaviour
         stage.CmdFinish(round);
     }
 
-    private void LayoutRewards(float amount, float size = 1f)
+    private void LayoutPayout(Vector3 payoutPosition, float progress)
+    {
+        Vector3 origin = viewCamera.WorldToScreenPoint(payoutPosition);
+        float nearDepth = viewCamera.nearClipPlane + 0.1f;
+        float startDepth = origin.z > nearDepth ? origin.z : cardDepth;
+        Vector2 originPoint = origin.z > nearDepth
+            ? (Vector2)origin
+            : (Vector2)viewCamera.WorldToScreenPoint(stage.TableHole.position);
+        float travel = ease.Evaluate(Mathf.InverseLerp(0.16f, 1f, progress));
+        float growth = ease.Evaluate(progress);
+        float height = Mathf.Lerp(rewardHeight * 0.22f, rewardHeight, growth);
+
+        for (int i = 0; i < rewards.Count; i++)
+        {
+            float side = i - (rewards.Count - 1) * 0.5f;
+            Vector2 start = originPoint + Vector2.right * (side * Screen.height * 0.025f);
+            Vector2 position = Vector2.Lerp(start, NormalizedPoint(i, rewards.Count), travel);
+            SetPose(rewards[i], position, height, Mathf.Lerp(startDepth, cardDepth, travel),
+                side * travel, 1f);
+        }
+    }
+
+    private void LayoutRewards(float amount)
     {
         int count = rewards.Count - (dragged != null ? 1 : 0);
         int i = 0;
@@ -561,7 +583,7 @@ public class SlotRewardView : MonoBehaviour
                 continue;
 
             float side = i - (count - 1) * 0.5f;
-            SetPose(card, NormalizedPoint(i, count), rewardHeight * size, cardDepth, side, amount);
+            SetPose(card, NormalizedPoint(i, count), rewardHeight, cardDepth, side, amount);
             i++;
         }
     }
@@ -587,7 +609,7 @@ public class SlotRewardView : MonoBehaviour
     {
         Vector3 point = viewCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
         float worldHeight = height * WorldHeight(depth);
-        Quaternion rotation = facing ?? viewCamera.transform.rotation * Quaternion.Euler(pitch, -side * sideTilt, side * 3f);
+        Quaternion rotation = facing ?? viewCamera.transform.rotation * Quaternion.Euler(pitch, -side * sideTilt, 0f);
         Transform root = card.Transform;
         root.SetPositionAndRotation(Vector3.Lerp(root.position, point, amount),
             Quaternion.Slerp(root.rotation, rotation, amount));

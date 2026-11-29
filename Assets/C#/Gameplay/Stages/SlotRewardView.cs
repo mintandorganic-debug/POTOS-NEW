@@ -17,9 +17,9 @@ public class SlotRewardView : MonoBehaviour
     [SerializeField] private Sprite trashIcon;
     [SerializeField, Min(0f)] private float cardBrightness = 1.5f;
     [SerializeField, Min(0f)] private float lookBelowHole = 0.2f;
-    [SerializeField, Range(0.1f, 0.4f)] private float rewardHeight = 0.21f;
+    [SerializeField, Range(0.1f, 0.4f)] private float rewardHeight = 0.273f;
     [SerializeField, Range(0.1f, 0.3f)] private float spacing = 0.16f;
-    [SerializeField, Range(0.5f, 0.9f)] private float rowY = 0.81f;
+    [SerializeField, Range(0.5f, 0.9f)] private float rowY = 0.735f;
     [SerializeField] private float pitch = 12f;
     [SerializeField] private float sideTilt = 12f;
     [SerializeField, Min(0.1f)] private float cardDepth = 0.6f;
@@ -32,12 +32,12 @@ public class SlotRewardView : MonoBehaviour
     [SerializeField] private Vector2 emptyHandDropSize = new Vector2(0.16f, 0.25f);
     [SerializeField, Min(0f)] private float firstScrollDelay = 0.2f;
     [SerializeField, Min(0.01f)] private float scrollRepeat = 0.32f;
-    [SerializeField] private Vector3 trashOffset = new Vector3(0f, 0.12f, 0f);
+    [SerializeField] private Vector3 trashOffset = new Vector3(0f, -0.025f, 0f);
     [SerializeField, Min(0.01f)] private float trashCardHeight = 0.12f;
     [SerializeField, Min(0.01f)] private float tornadoDuration = 0.8f;
     [SerializeField, Min(0.01f)] private float tornadoDepth = 0.55f;
-    [SerializeField, Min(0.01f)] private float tornadoRadius = 0.09f;
-    [SerializeField, Min(0f)] private float tornadoTurns = 2.5f;
+    [SerializeField, Min(0.01f)] private float tornadoRadius = 0.14f;
+    [SerializeField, Min(0f)] private float tornadoTurns = 3f;
     [SerializeField] private AnimationCurve ease = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     private const float CardAspect = 0.7086f;
@@ -239,13 +239,7 @@ public class SlotRewardView : MonoBehaviour
         }
 
         if (dragged != null)
-        {
-            float follow = 1f - Mathf.Exp(-followSpeed * Time.unscaledDeltaTime);
-            Vector2 destination = isOverCenter ? Carousel.CenterPoint(viewCamera) : pointer + pointerOffset;
-            float height = isOverCenter ? CenterHeight() : rewardHeight;
-            float frontDepth = viewCamera.nearClipPlane + 0.055f;
-            SetPose(dragged, destination, height, Mathf.Min(cardDepth, frontDepth), 0f, follow);
-        }
+            UpdateDraggedPose(pointer, 1f - Mathf.Exp(-followSpeed * Time.unscaledDeltaTime));
 
         UpdatePreview(amount);
 
@@ -257,6 +251,48 @@ public class SlotRewardView : MonoBehaviour
             emptyDropArea.sizeDelta = Vector2.Scale(emptyHandDropSize,
                 new Vector2(Screen.width, Screen.height)) / overlay.scaleFactor;
         }
+    }
+
+    private float DragApproach(Vector2 pointer)
+    {
+        float distance = Vector2.Distance(pointer, Carousel.CenterPoint(viewCamera)) / Screen.height;
+        return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.32f, CenterHeight() * 0.25f, distance));
+    }
+
+    private Quaternion CenterFacing()
+    {
+        Quaternion facing = viewCamera.transform.rotation;
+        RectTransform center = Carousel.CenterView;
+        if (center != null &&
+            Vector3.Dot(center.forward, viewCamera.transform.forward) > 0f &&
+            Vector3.Dot(center.up, viewCamera.transform.up) > 0f)
+        {
+            return center.rotation;
+        }
+
+        return facing;
+    }
+
+    private void UpdateDraggedPose(Vector2 pointer, float amount)
+    {
+        Vector2 center = Carousel.CenterPoint(viewCamera);
+        bool awaitingClaim = interaction == Interaction.AwaitingClaim;
+        float approach = awaitingClaim ? 1f : DragApproach(pointer);
+        float centerHeight = CenterHeight();
+        float height = Mathf.Lerp(Mathf.Min(rewardHeight, centerHeight * 0.85f), centerHeight, approach);
+        Vector2 destination = isOverCenter || awaitingClaim ? center : pointer + pointerOffset;
+
+        Transform card = dragged.Transform;
+        Vector3 screen = viewCamera.WorldToScreenPoint(card.position);
+        float previousHeight = screen.z > 0f
+            ? card.localScale.y / WorldHeight(screen.z)
+            : rewardHeight;
+        float depth = Mathf.Lerp(screen.z, Mathf.Min(cardDepth, viewCamera.nearClipPlane + 0.055f), amount);
+        Quaternion facing = Quaternion.Slerp(viewCamera.transform.rotation * Quaternion.Euler(pitch, 0f, 0f),
+            CenterFacing(), approach);
+
+        SetPose(dragged, Vector2.Lerp(screen, destination, amount), Mathf.Lerp(previousHeight, height, amount),
+            depth, 0f, 1f, Quaternion.Slerp(card.rotation, facing, amount));
     }
 
     private void Grab(Vector2 pointer)
@@ -392,9 +428,11 @@ public class SlotRewardView : MonoBehaviour
         if (screen.z <= 0f)
             return;
 
-        SetPose(discarded, screen, trashCardHeight, screen.z, 0f, amount);
+        Vector2 previewPoint = (Vector2)screen - Vector2.up * (Screen.height * trashCardHeight * 0.28f);
+        float previewDepth = Mathf.Max(viewCamera.nearClipPlane + 0.1f, screen.z - 0.08f);
+        SetPose(discarded, previewPoint, trashCardHeight, previewDepth, 0f, amount);
         trash.gameObject.SetActive(true);
-        trash.position = screen + Vector3.up * (Screen.height * 0.022f);
+        trash.position = screen;
     }
 
     private void Drop()
@@ -429,12 +467,16 @@ public class SlotRewardView : MonoBehaviour
         }
 
         rewards.Remove(dragged);
+        dragged.Transform.gameObject.SetActive(false);
         DestroyCard(dragged);
         dragged = null;
         isOverCenter = false;
 
         DisplayCard old = discarded;
         discarded = null;
+        if (previewView != null)
+            previewView.gameObject.SetActive(false);
+
         ClearPreview();
         installer.Hand.RefreshSlotHand(addedId);
         if (old == null)
@@ -462,13 +504,15 @@ public class SlotRewardView : MonoBehaviour
         for (float elapsed = 0f; elapsed < tornadoDuration; elapsed += Time.unscaledDeltaTime)
         {
             float t = elapsed / tornadoDuration;
-            float angle = 360f * tornadoTurns * t * (0.3f + 0.7f * t);
+            float angle = 360f * tornadoTurns * t * (0.22f + 0.78f * t);
             Quaternion spin = Quaternion.AngleAxis(angle, Vector3.up);
-            Vector3 offset = Vector3.Lerp(radial, radialDirection * tornadoRadius, ease.Evaluate(t));
-            card.Transform.position = hole + spin * offset * (1f - t) +
-                Vector3.up * Mathf.Lerp(start.y - hole.y, -tornadoDepth, t);
-            card.Transform.rotation = spin * facing * Quaternion.Euler(0f, 0f, 55f * t);
-            card.Transform.localScale = scale * (1f - t);
+            Vector3 offset = Vector3.Lerp(radial, radialDirection * tornadoRadius,
+                Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 4f)));
+            float depth = Mathf.Lerp(start.y - hole.y, -tornadoDepth, t * t);
+            float lift = 0.045f * Mathf.Sin(Mathf.PI * t) * (1f - t);
+            card.Transform.position = hole + spin * offset * (1f - t * t) + Vector3.up * (depth + lift);
+            card.Transform.rotation = spin * facing * Quaternion.Euler(68f * t, 0f, 38f * t);
+            card.Transform.localScale = scale * (1f - Mathf.SmoothStep(0f, 1f, t));
             yield return null;
         }
 
@@ -531,12 +575,19 @@ public class SlotRewardView : MonoBehaviour
         return new Vector2(x, Screen.height * rowY);
     }
 
-    private void SetPose(DisplayCard card, Vector2 screen, float height, float depth, float side, float amount)
+    private float WorldHeight(float depth)
+    {
+        Vector3 bottom = viewCamera.ViewportToWorldPoint(new Vector3(0f, 0f, depth));
+        Vector3 top = viewCamera.ViewportToWorldPoint(new Vector3(0f, 1f, depth));
+        return Vector3.Distance(bottom, top);
+    }
+
+    private void SetPose(DisplayCard card, Vector2 screen, float height, float depth, float side, float amount,
+        Quaternion? facing = null)
     {
         Vector3 point = viewCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
-        Vector3 top = viewCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y + Screen.height * height, depth));
-        float worldHeight = Vector3.Distance(point, top);
-        Quaternion rotation = viewCamera.transform.rotation * Quaternion.Euler(pitch, -side * sideTilt, side * 3f);
+        float worldHeight = height * WorldHeight(depth);
+        Quaternion rotation = facing ?? viewCamera.transform.rotation * Quaternion.Euler(pitch, -side * sideTilt, side * 3f);
         Transform root = card.Transform;
         root.SetPositionAndRotation(Vector3.Lerp(root.position, point, amount),
             Quaternion.Slerp(root.rotation, rotation, amount));
@@ -654,7 +705,7 @@ public class SlotRewardView : MonoBehaviour
         GameObject icon = new GameObject("Trash", typeof(RectTransform), typeof(Image));
         icon.transform.SetParent(root.transform, false);
         trash = (RectTransform)icon.transform;
-        trash.sizeDelta = new Vector2(54f, 54f);
+        trash.sizeDelta = new Vector2(66f, 66f);
         Image image = icon.GetComponent<Image>();
         image.raycastTarget = false;
         image.sprite = trashIcon;

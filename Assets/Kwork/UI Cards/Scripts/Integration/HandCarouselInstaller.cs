@@ -29,6 +29,34 @@ namespace CardCarouselUI
         [SerializeField, Range(0.1f, 2f)] private float carouselScale = 0.55f;
         [SerializeField] private float verticalOffset = -261f;
 
+        [SerializeField] private Texture exchangeCardBack;
+
+        private CardExchangeWindow exchangeWindow;
+        private global::Player exchangePlayer;
+
+        private void Update()
+        {
+            global::Player local = global::Player.LocalPlayer;
+            if (controller.Carousel.SlotInput || local == null || local == exchangePlayer || exchangeCardBack == null ||
+                !local.CardExchange.IsSwapOpen || global::RouletteRotator.Instance == null)
+                return;
+
+            Camera camera = local.GetComponentInChildren<Camera>();
+            if (camera == null)
+                return;
+
+            if (exchangeWindow != null)
+                Destroy(exchangeWindow.transform.parent.gameObject);
+
+            exchangePlayer = local;
+            exchangeWindow = CardExchangeOverlay.Create(this, local, camera, global::RouletteRotator.Instance.transform, exchangeCardBack);
+        }
+        public CardCarouselController Carousel => controller.Carousel;
+        public BottomSlidePopup Popup => slotPopup;
+        public TemplateHandCardFactory CardFactory { get; private set; }
+
+        public void SetGazeInputEnabled(bool value) => gazeInput.enabled = value;
+
         private HandCarouselController controller;
         private IHandInput input;
         private BottomSlidePopup slotPopup;
@@ -89,9 +117,10 @@ namespace CardCarouselUI
             input = gaze;
             gazeInput = gaze;
 
+            CardFactory = new TemplateHandCardFactory(BuildTemplateMap(), defaultCardTemplate);
             controller = new HandCarouselController(
                 new LocalPlayerHandSource(),
-                new TemplateHandCardFactory(BuildTemplateMap(), defaultCardTemplate),
+                CardFactory,
                 carousel,
                 (RectTransform)carousel.transform,
                 new MouseModePopup(popup, new HandCameraSnap(gaze.Zone)));

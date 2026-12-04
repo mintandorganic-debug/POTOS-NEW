@@ -74,6 +74,7 @@ namespace CardCarouselUI
         private readonly List<CardHover> cardHovers = new();
     
         public bool IsMoving => isMoving;
+        public bool NavigationPaused { get; set; }
         public bool SlotInput { get; set; }
         public RectTransform CenterView => cards.Count > 0 ? cards[currentIndex] : null;
 
@@ -197,8 +198,22 @@ namespace CardCarouselUI
             RefreshCardsInstant();
         }
 
+        public void SelectCard(int index)
+        {
+            if (index < 0 || index >= cards.Count || index == currentIndex || isMoving)
+                return;
+
+            if (index == GetNextIndex(currentIndex))
+                ScrollTo(1);
+            else if (index == GetPreviousIndex(currentIndex))
+                ScrollTo(-1);
+        }
+
         private void Update()
         {
+            if (NavigationPaused)
+                return;
+
             if (SlotInput || isMoving || isFlyingOut || cards.Count < 2)
                 return;
 
@@ -285,15 +300,21 @@ namespace CardCarouselUI
                    cardHovers[index].IsPointerInside;
         }
 
-        private void ScrollTo(int direction)
+        public void ScrollDuringDrag(int direction)
+        {
+            if (cards.Count > 1)
+                ScrollTo(direction, 1.8f);
+        }
+
+        private void ScrollTo(int direction, float durationScale = 1f)
         {
             ResetHoverScroll();
             SetSelection(Selection.Card);
 
             if (direction > 0)
-                MoveRight();
+                MoveRight(durationScale);
             else
-                MoveLeft();
+                MoveLeft(durationScale);
         }
 
         private void ResetHoverScroll()
@@ -394,7 +415,7 @@ namespace CardCarouselUI
                    Keyboard.current[key].wasPressedThisFrame;
         }
 
-        private void MoveLeft()
+        private void MoveLeft(float durationScale = 1f)
         {
             if (isMoving)
                 return;
@@ -405,10 +426,10 @@ namespace CardCarouselUI
             currentIndex = GetPreviousIndex(currentIndex);
 
             UpdateCardInteraction();
-            StartCoroutine(AnimateCards());
+            StartCoroutine(AnimateCards(moveDuration * durationScale));
         }
 
-        private void MoveRight()
+        private void MoveRight(float durationScale = 1f)
         {
             if (isMoving)
                 return;
@@ -421,7 +442,7 @@ namespace CardCarouselUI
             UpdateCardInteraction();
             PrepareCardsForAnimation();
 
-            StartCoroutine(AnimateCards());
+            StartCoroutine(AnimateCards(moveDuration * durationScale));
         }
 
         private void PrepareCardsForAnimation()
@@ -436,7 +457,7 @@ namespace CardCarouselUI
             cards[currentIndex].SetAsLastSibling();
         }
 
-        private IEnumerator AnimateCards()
+        private IEnumerator AnimateCards(float duration)
         {
             isMoving = true;
 
@@ -566,11 +587,11 @@ namespace CardCarouselUI
 
             float time = 0f;
 
-            while (time < moveDuration)
+            while (time < duration)
             {
                 time += Time.deltaTime;
 
-                float t = Mathf.Clamp01(time / moveDuration);
+                float t = Mathf.Clamp01(time / duration);
                 t = Mathf.SmoothStep(0f, 1f, t);
 
                 foreach (int index in animatedCards)

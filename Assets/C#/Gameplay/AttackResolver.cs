@@ -198,8 +198,7 @@ public class AttackResolver
                 "AttackResolver",
                 $"AttackDelayRoutine applying card effect to target card={card.Data.name} targetPlayer={targetPlayer.netId}");
 
-            card.Data.cardEffect.ApplyEffectToTarget(
-                targetPlayer);
+            card.Data.cardEffect.ApplyEffect(attackPlayer, targetPlayer);
         }
 
         if (victimConnection != null)

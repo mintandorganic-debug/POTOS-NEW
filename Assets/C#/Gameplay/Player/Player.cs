@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using UnityEngine.VFX;
 using UnityEngine.Rendering.HighDefinition;
 
-public class Player : NetworkBehaviour
+public partial class Player : NetworkBehaviour
 {
     [Header("References")]
     [SerializeField] private GameObject camera;

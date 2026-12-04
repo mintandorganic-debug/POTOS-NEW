@@ -27,6 +27,21 @@ namespace CardCarouselUI
             CardCarouselController carousel,
             Action afterActivation)
         {
+            return CreateCard(info, parent, carousel, afterActivation, true);
+        }
+
+        public RectTransform CreatePreview(HandCardInfo info, RectTransform parent, CardCarouselController carousel)
+        {
+            return CreateCard(info, parent, carousel, null, false);
+        }
+
+        private RectTransform CreateCard(
+            HandCardInfo info,
+            RectTransform parent,
+            CardCarouselController carousel,
+            Action afterActivation,
+            bool playable)
+        {
             global::GameLog.Write(
                 "TemplateHandCardFactory",
                 $"Create id={info.Id} category={info.Category} parent={(parent != null ? parent.name : "NULL")} hasArt={info.Art != null}");
@@ -45,6 +60,9 @@ namespace CardCarouselUI
 
                 if (info.HoverChanged != null)
                     hover.HoverChanged += info.HoverChanged;
+
+                if (!playable)
+                    return card;
 
                 hover.Clicked += () =>
                 {

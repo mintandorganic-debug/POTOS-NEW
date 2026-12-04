@@ -61,7 +61,7 @@ public class Interactor : NetworkBehaviour
     {
         if (SlotInput)
             return;
-        if (!isLocalPlayer)
+        if (!isLocalPlayer || Player.LocalPlayer?.CardExchange.IsSwapOpen == true)
             return;
 
         DetectTarget();

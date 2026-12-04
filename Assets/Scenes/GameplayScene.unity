@@ -8336,6 +8336,7 @@ MonoBehaviour:
   tiltBackDegrees: 18
   carouselScale: 0.55
   verticalOffset: -261
+  exchangeCardBack: {fileID: 2800000, guid: 269af8c1c0a514744a5c2b3e44bf9f6e, type: 3}
 --- !u!1 &2100000010
 GameObject:
   m_ObjectHideFlags: 0

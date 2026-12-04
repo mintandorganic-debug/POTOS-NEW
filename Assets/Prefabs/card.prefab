@@ -400,6 +400,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 920815d973dd480478b7107840cdc0e1, type: 2}
   - {fileID: 11400000, guid: e6ff26d3aabb0364ca00c1d181a9286a, type: 2}
   - {fileID: 11400000, guid: a873ba93e405ec643ad6cc87700212cb, type: 2}
+  - {fileID: 11400000, guid: ac1b83c50b502c6469143e33e289e8e0, type: 2}
   cardData: {fileID: 11400000, guid: 920815d973dd480478b7107840cdc0e1, type: 2}
   visual: {fileID: 934837919382272734}
   movement: {fileID: 105988538730105155}

@@ -33,6 +33,8 @@ public class CardExchangeWindow : MonoBehaviour
         public Vector2 Position;
         public bool Available;
         public bool Used;
+        public Texture ReturnedFace;
+        public bool Occupied => Available || ReturnedFace != null;
         public bool Seen;
     }
 
@@ -249,7 +251,7 @@ public class CardExchangeWindow : MonoBehaviour
         float usableWidth = Mathf.Min(targetRow.rect.width, overlay.rect.width * 0.88f);
         int count = 0;
         foreach (Offer offer in offers)
-            if (offer.Available || offer == sourceOffer)
+            if (offer.Occupied || offer == sourceOffer)
                 count++;
 
         float scale = Mathf.Min(offeredCardScale, usableWidth / Mathf.Max(width, count * (width + gap)));
@@ -257,7 +259,7 @@ public class CardExchangeWindow : MonoBehaviour
         int index = 0;
         foreach (Offer offer in offers)
         {
-            if (!offer.Available && offer != sourceOffer)
+            if (!offer.Occupied && offer != sourceOffer)
                 continue;
 
             offer.Position = Vector2.right * ((index++ - (count - 1) * 0.5f) * step);
@@ -273,6 +275,12 @@ public class CardExchangeWindow : MonoBehaviour
     {
         foreach (Offer offer in offers)
         {
+            if (offer.ReturnedFace != null)
+            {
+                offer.View.gameObject.SetActive(offer != sourceOffer);
+                continue;
+            }
+
             Card card = target.GetCardAt(offer.Slot);
             uint id = card != null && !card.IsInRoulette ? card.netId : 0;
             offer.Available = !offer.Used && id != 0 && id == hand.GetOfferedCardId(offer.Slot);
@@ -342,7 +350,7 @@ public class CardExchangeWindow : MonoBehaviour
         for (int i = offers.Count - 1; i >= 0; i--)
         {
             Offer offer = offers[i];
-            if (!offer.View.gameObject.activeSelf || offer.DisplayedId != hand.GetOfferedCardId(offer.Slot) ||
+            if (!offer.View.gameObject.activeSelf || !offer.Available ||
                 !RectTransformUtility.RectangleContainsScreenPoint(offer.View.Rect, pointer))
                 continue;
 
@@ -461,7 +469,16 @@ public class CardExchangeWindow : MonoBehaviour
         waiting = false;
         accepted = succeeded;
         if (succeeded && sourceOffer != null)
+        {
             sourceOffer.Used = true;
+            sourceOffer.Available = false;
+            if (outgoing != null)
+            {
+                sourceOffer.ReturnedFace = outgoing.Texture;
+                sourceOffer.View.Show(sourceOffer.ReturnedFace);
+                sourceOffer.View.SetLocked();
+            }
+        }
         flightStart = Time.unscaledTime;
         animating = true;
         if (!succeeded)

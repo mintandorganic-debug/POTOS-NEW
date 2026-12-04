@@ -35,6 +35,8 @@ public class CardExchangeCard : MonoBehaviour
         visualRoot.localScale = Vector3.one;
     }
 
+    public void SetLocked() => image.color = new Color(0.65f, 0.65f, 0.65f, 1f);
+
     public void Reveal(Texture texture)
     {
         if (texture == null || image.texture == texture || flipping)

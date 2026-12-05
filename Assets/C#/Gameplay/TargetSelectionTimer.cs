@@ -27,6 +27,9 @@ public class TargetSelectionTimer
             $"Created time={time}");
     }
 
+    public float Duration =>
+        time;
+
     public void Forget()
     {
         GameLog.Write(
@@ -90,16 +93,6 @@ public class TargetSelectionTimer
                 GameLog.Write(
                     "TargetSelectionTimer",
                     $"TargetSelectionRoutine end: sequence no longer valid isActive={state.IsActive} remaining={remainingTime}");
-
-                routine = null;
-                yield break;
-            }
-
-            if (state.Target != null)
-            {
-                GameLog.Write(
-                    "TargetSelectionTimer",
-                    $"TargetSelectionRoutine end: target selected target={state.Target.name} remaining={remainingTime}");
 
                 routine = null;
                 yield break;

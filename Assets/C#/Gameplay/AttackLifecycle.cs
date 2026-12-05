@@ -123,6 +123,7 @@ public class AttackLifecycle
                 : string.Empty);
 
         targetTimer.Start();
+        context.ShowAttackTimer(targetTimer.Duration);
     }
 
     public void StartDefenseSequence(
@@ -134,11 +135,12 @@ public class AttackLifecycle
             $"StartDefenseSequence defenseCard={(defenseCard != null && defenseCard.Data != null ? defenseCard.Data.name : "NULL")} defensePlayer={(defensePlayer != null ? defensePlayer.netId.ToString() : "NULL")}");
 
         if (defenseCard == null ||
-            defensePlayer == null)
+            defensePlayer == null ||
+            defensePlayer == state.Attacker)
         {
             GameLog.Write(
                 "AttackLifecycle",
-                "StartDefenseSequence rejected: defenseCard or defensePlayer is null");
+                $"StartDefenseSequence rejected: invalid defense player defender={(defensePlayer != null ? defensePlayer.netId.ToString() : "NULL")} attacker={(state.Attacker != null ? state.Attacker.netId.ToString() : "NULL")}");
 
             return;
         }
@@ -242,7 +244,9 @@ public class AttackLifecycle
                 $"StartDefenseSequence calling RpcTriggerAttackAnimation attacker={state.Attacker.netId}");
 
             context.TriggerAttackAnimation(
-                state.Attacker.netIdentity);
+                state.Attacker.netIdentity,
+                true,
+                defensePlayer.netIdentity);
         }
 
         GameLog.Write(
@@ -270,6 +274,7 @@ public class AttackLifecycle
         }
 
         targetTimer.Stop();
+        context.HideAttackTimer();
 
         steal.Stop();
 
@@ -333,6 +338,7 @@ public class AttackLifecycle
             $"FinishSequence isActive={state.IsActive} card={(state.Card != null && state.Card.Data != null ? state.Card.Data.name : "NULL")} attacker={(state.Attacker != null ? state.Attacker.netId.ToString() : "NULL")}");
 
         targetTimer.Stop();
+        context.HideAttackTimer();
 
         steal.Stop();
 

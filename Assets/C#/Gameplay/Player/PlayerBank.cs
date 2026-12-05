@@ -331,6 +331,16 @@ public partial class PlayerBank : NetworkBehaviour, IMoneyRainContext, IBankStor
         return ChipOps.GetTotalChipValue();
     }
 
+    public int GetTotalChipCount()
+    {
+        int total = 0;
+
+        foreach (ChipAmount chip in chips)
+            total += chip.amount;
+
+        return total;
+    }
+
     public int GetTotalCurrencyValue()
     {
         GameLog.Write(

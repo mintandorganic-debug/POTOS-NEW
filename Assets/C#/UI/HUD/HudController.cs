@@ -1,3 +1,4 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 
@@ -8,6 +9,11 @@ public class HudController : MonoBehaviour
     [SerializeField] private TMP_Text hintText;
     [SerializeField] private CardInfoPanel cardInfoPanel;
     [SerializeField] private TMP_Text defenseTimerText;
+    [Header("Player Chips")]
+    [SerializeField] private TMP_Text playerChipsText;
+
+    private Player displayedPlayer;
+    private Coroutine defenseTimerCoroutine;
 
     private void Awake()
     {
@@ -15,12 +21,14 @@ public class HudController : MonoBehaviour
             "HudController",
             $"Awake hintText={(hintText != null ? hintText.name : "NULL")} cardInfoPanel={(cardInfoPanel != null ? cardInfoPanel.name : "NULL")} defenseTimerText={(defenseTimerText != null ? defenseTimerText.name : "NULL")} existingInstance={(Instance != null ? Instance.name : "NULL")}");
 
-        if (Instance != null &&
-            Instance != this)
+        // HudController belongs to the local scene, not to a networked Player.
+        // Register it in Awake so TargetRpc calls can use it on every client,
+        // even when the RPC arrives before Start().
+        if (Instance != null && Instance != this)
         {
             GameLog.Write(
                 "HudController",
-                "Awake duplicate HudController destroyed");
+                $"Awake duplicate HudController destroyed duplicate={name}");
 
             Destroy(gameObject);
             return;
@@ -29,6 +37,7 @@ public class HudController : MonoBehaviour
         Instance = this;
 
         HideDefenseTimer();
+        HidePlayerChips();
     }
 
     private void OnDestroy()
@@ -119,29 +128,77 @@ public class HudController : MonoBehaviour
     }
 
     // =========================================================
-    // DEFENSE TIMER
+    // PLAYER CHIPS
     // =========================================================
 
-    public void ShowDefenseTimer(
-        float time)
+    public void ShowPlayerChips(PlayerInteractable target)
     {
         GameLog.Write(
             "HudController",
-            $"ShowDefenseTimer time={time} defenseTimerText={(defenseTimerText != null ? defenseTimerText.name : "NULL")}");
+            $"ShowPlayerChips target={(target != null ? target.name : "NULL")} text={(playerChipsText != null ? playerChipsText.name : "NULL")}");
 
-        if (defenseTimerText == null)
+        displayedPlayer = target != null
+            ? target.GetComponentInParent<Player>()
+            : null;
+
+        PlayerBank bank = displayedPlayer != null
+            ? displayedPlayer.GetComponentInChildren<PlayerBank>()
+            : null;
+
+        if (playerChipsText == null)
+            return;
+
+        if (bank == null)
         {
-            GameLog.Write(
-                "HudController",
-                "ShowDefenseTimer skipped: defenseTimerText is not assigned");
-
+            HidePlayerChips();
             return;
         }
 
-        defenseTimerText.gameObject.SetActive(
-            true);
+        playerChipsText.text =
+            bank.GetTotalChipValue().ToString();
 
-        SetDefenseTimer(time);
+        playerChipsText.gameObject.SetActive(true);
+    }
+
+    public void HidePlayerChips()
+    {
+        GameLog.Write(
+            "HudController",
+            $"HidePlayerChips text={(playerChipsText != null ? playerChipsText.name : "NULL")}");
+
+        displayedPlayer = null;
+
+        if (playerChipsText == null)
+            return;
+
+        playerChipsText.text = string.Empty;
+        playerChipsText.gameObject.SetActive(false);
+    }
+    // =========================================================
+    // DEFENSE TIMER
+    // =========================================================
+
+    public void ShowDefenseTimer(float time)
+    {
+        if (defenseTimerCoroutine != null)
+            StopCoroutine(defenseTimerCoroutine);
+
+        defenseTimerCoroutine = StartCoroutine(DefenseTimerRoutine(time));
+    }
+
+    private IEnumerator DefenseTimerRoutine(float time)
+    {
+        defenseTimerText?.gameObject.SetActive(true);
+
+        while (time > 0f)
+        {
+            SetDefenseTimer(time);
+            time -= Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        defenseTimerCoroutine = null;
+        HideDefenseTimer();
     }
 
     public void SetDefenseTimer(
@@ -162,6 +219,12 @@ public class HudController : MonoBehaviour
 
     public void HideDefenseTimer()
     {
+        if (defenseTimerCoroutine != null)
+        {
+            StopCoroutine(defenseTimerCoroutine);
+            defenseTimerCoroutine = null;
+        }
+
         GameLog.Write(
             "HudController",
             $"HideDefenseTimer defenseTimerText={(defenseTimerText != null ? defenseTimerText.name : "NULL")}");

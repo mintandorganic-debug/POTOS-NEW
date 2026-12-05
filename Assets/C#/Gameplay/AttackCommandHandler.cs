@@ -108,37 +108,36 @@ public class AttackCommandHandler
                 return;
             }
 
-            Player targetPlayer =
-                state.Target.GetComponentInParent<Player>();
+            Player defensePlayer =
+                AttackValidator.FindPlayerByConnection(sender);
 
-            if (targetPlayer == null ||
-                targetPlayer.netIdentity.connectionToClient != sender)
+            if (defensePlayer == null ||
+                defensePlayer == state.Attacker)
             {
                 GameLog.Write(
                     "AttackCommandHandler",
-                    $"CmdStartSequence defense rejected: sender is not the target player targetPlayer={(targetPlayer != null ? targetPlayer.netId.ToString() : "NULL")} senderConn={sender.connectionId}");
+                    $"CmdStartSequence defense rejected: attacker cannot defend or player not found defender={(defensePlayer != null ? defensePlayer.netId.ToString() : "NULL")} attacker={state.Attacker.netId}");
 
                 return;
             }
 
             if (!gameMaster.SelectDefense(
                     card,
-                    targetPlayer))
+                    defensePlayer))
             {
                 GameLog.Write(
                     "AttackCommandHandler",
-                    $"CmdStartSequence defense rejected: GameMaster.SelectDefense returned false card={card.Data.name} targetPlayer={targetPlayer.netId}");
+                    $"CmdStartSequence defense rejected: GameMaster.SelectDefense returned false card={card.Data.name} defensePlayer={defensePlayer.netId}");
 
                 return;
             }
 
+            state.DefenseCard = card;
+            state.Defender = defensePlayer;
+
             GameLog.Write(
                 "AttackCommandHandler",
-                $"CmdStartSequence defense accepted card={card.Data.name} targetPlayer={targetPlayer.netId}");
-
-            context.StartDefenseSequence(
-                card,
-                targetPlayer);
+                $"CmdStartSequence defense selected card={card.Data.name} defensePlayer={defensePlayer.netId}; resolution is deferred until shared timer ends");
 
             return;
         }

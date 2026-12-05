@@ -1,5 +1,4 @@
 using Mirror;
-using System.Collections;
 using UnityEngine;
 
 public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackVortexContext, IAttackLifecycleContext, IAttackCommandContext, IAttackTargetingContext
@@ -9,6 +8,7 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     [Header("Timing")]
     [SerializeField] private float targetSelectionTime = 10f;
     [SerializeField] private float targetActionTime = 5f;
+    [SerializeField] private float attackResolutionDelay = 1f;
     [SerializeField] private float stealActionTime = 5f;
 
     [Header("Steal")]
@@ -40,6 +40,9 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
     public Player Attacker =>
         state.Attacker;
+
+    public Player Defender =>
+        state.Defender;
 
     public float TargetSelectionTime =>
         targetSelectionTime;
@@ -99,7 +102,7 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
                 this,
                 state,
                 targetSelectionTime,
-                CancelSequence);
+                OnSharedAttackTimerExpired);
 
         resolver =
             new AttackResolver(
@@ -270,6 +273,32 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     // =========================================================
 
     [Server]
+    private void OnSharedAttackTimerExpired()
+    {
+        if (!state.IsActive)
+            return;
+
+        if (state.Target == null)
+        {
+            GameLog.Write(
+                "AttackSequence",
+                "OnSharedAttackTimerExpired: target was not selected, cancelling");
+
+            CancelSequence();
+            return;
+        }
+
+        // The target is selected, but resolution must wait until the roulette
+        // card actually stops at that target. AttackTargeting starts the
+        // configured post-stop delay from OnRouletteReachedTarget.
+        GameLog.Write(
+            "AttackSequence",
+            $"OnSharedAttackTimerExpired: target already selected target={state.Target.name}, waiting for roulette callback");
+
+        RpcHideSharedAttackTimer();
+    }
+
+    [Server]
     private void SetTarget(
         PlayerInteractable target)
     {
@@ -352,7 +381,9 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
     [ClientRpc]
     private void RpcTriggerAttackAnimation(
-        NetworkIdentity attackerIdentity)
+        NetworkIdentity attackerIdentity,
+        bool isBlocked,
+        NetworkIdentity defenderIdentity)
     {
         GameLog.Write(
             "AttackSequence",
@@ -382,9 +413,33 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
         GameLog.Write(
             "AttackSequence",
-            $"RpcTriggerAttackAnimation triggering attack player={player.netId}");
+            $"RpcTriggerAttackAnimation triggering {(isBlocked ? "lose" : "attack")} player={player.netId}");
 
-        player.animator.TriggerAttack();
+        Player defender =
+            defenderIdentity != null
+                ? defenderIdentity.GetComponent<Player>()
+                : null;
+
+        if (isBlocked)
+        {
+            player.animator.TriggerLose();
+
+            if (defender != null && defender.animator != null)
+                defender.animator.TriggerWin();
+        }
+        else
+        {
+            // Successful attack: the attacker wins and the victim loses.
+            player.animator.TriggerAttack();
+            player.animator.TriggerWin();
+
+            if (defender != null && defender.animator != null)
+                defender.animator.TriggerLose();
+            else
+                GameLog.Write(
+                    "AttackSequence",
+                    "RpcTriggerAttackAnimation successful attack has no defender identity");
+        }
     }
 
     // =========================================================
@@ -412,6 +467,18 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     {
         HudController.Instance?.SetDefenseTimer(
             time);
+    }
+
+    [ClientRpc]
+    private void RpcShowSharedAttackTimer(float time)
+    {
+        HudController.Instance?.ShowDefenseTimer(time);
+    }
+
+    [ClientRpc]
+    private void RpcHideSharedAttackTimer()
+    {
+        HudController.Instance?.HideDefenseTimer();
     }
 
     [TargetRpc]
@@ -518,7 +585,15 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
         if (card.Data != null && card.Data.CardClass == Card.CardClass.Defence)
         {
-            if (!state.IsActive || state.Attacker == null || state.Target == null) return false;
+            if (!state.IsActive ||
+                state.Attacker == null ||
+                state.Target == null ||
+                cardOwner == state.Attacker)
+            {
+                return false;
+            }
+
+            state.Defender = cardOwner;
             StartDefenseSequence(card, cardOwner);
             return true;
         }
@@ -612,36 +687,22 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     // VALIDATION
     // =========================================================
 
-    void IAttackResolverContext.ShowDefenseTimer(
-        NetworkConnectionToClient connection,
-        float time)
+    void IAttackResolverContext.StartDefenseSequence(
+        Card defenseCard,
+        Player defensePlayer)
     {
-        TargetShowDefenseTimer(
-            connection,
-            time);
-    }
-
-    void IAttackResolverContext.SetDefenseTimer(
-        NetworkConnectionToClient connection,
-        float time)
-    {
-        TargetSetDefenseTimer(
-            connection,
-            time);
-    }
-
-    void IAttackResolverContext.HideDefenseTimer(
-        NetworkConnectionToClient connection)
-    {
-        TargetHideDefenseTimer(
-            connection);
+        StartDefenseSequence(defenseCard, defensePlayer);
     }
 
     void IAttackResolverContext.TriggerAttackAnimation(
-        NetworkIdentity attackerIdentity)
+        NetworkIdentity attackerIdentity,
+        bool isBlocked,
+        NetworkIdentity defenderIdentity)
     {
         RpcTriggerAttackAnimation(
-            attackerIdentity);
+            attackerIdentity,
+            isBlocked,
+            defenderIdentity);
     }
 
     void IAttackResolverContext.StartDamagePass(
@@ -689,9 +750,7 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     {
         if (attackRoutine != null)
         {
-            StopCoroutine(
-                attackRoutine);
-
+            StopCoroutine(attackRoutine);
             attackRoutine = null;
         }
     }
@@ -705,48 +764,49 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
         NetworkIdentity attackerIdentity,
         string actionId)
     {
-        RpcStartAttackPreparation(
-            attackerIdentity,
-            actionId);
+        RpcStartAttackPreparation(attackerIdentity, actionId);
+    }
+
+    void IAttackLifecycleContext.ShowAttackTimer(float time)
+    {
+        RpcShowSharedAttackTimer(time);
+    }
+
+    void IAttackLifecycleContext.HideAttackTimer()
+    {
+        RpcHideSharedAttackTimer();
     }
 
     void IAttackLifecycleContext.TriggerAttackAnimation(
-        NetworkIdentity attackerIdentity)
+        NetworkIdentity attackerIdentity,
+        bool isBlocked,
+        NetworkIdentity defenderIdentity)
     {
         RpcTriggerAttackAnimation(
-            attackerIdentity);
+            attackerIdentity,
+            isBlocked,
+            defenderIdentity);
     }
 
     void IAttackLifecycleContext.CancelAttackAnimation(
         NetworkIdentity attackerIdentity)
     {
-        RpcCancelAttackAnimation(
-            attackerIdentity);
+        RpcCancelAttackAnimation(attackerIdentity);
     }
 
-    void IAttackCommandContext.StartSequence(
-        Card card,
-        Player attacker)
+    void IAttackCommandContext.StartSequence(Card card, Player attacker)
     {
-        StartSequence(
-            card,
-            attacker);
+        StartSequence(card, attacker);
     }
 
-    void IAttackCommandContext.StartDefenseSequence(
-        Card defenseCard,
-        Player defensePlayer)
+    void IAttackCommandContext.StartDefenseSequence(Card defenseCard, Player defensePlayer)
     {
-        StartDefenseSequence(
-            defenseCard,
-            defensePlayer);
+        StartDefenseSequence(defenseCard, defensePlayer);
     }
 
-    void IAttackCommandContext.SetTarget(
-        PlayerInteractable target)
+    void IAttackCommandContext.SetTarget(PlayerInteractable target)
     {
-        SetTarget(
-            target);
+        SetTarget(target);
     }
 
     void IAttackCommandContext.CancelSequence()
@@ -764,14 +824,29 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
     void IAttackTargetingContext.StopAttackRoutine()
     {
-        StopCoroutine(
-            attackRoutine);
+        if (attackRoutine != null)
+        {
+            StopCoroutine(attackRoutine);
+            attackRoutine = null;
+        }
     }
 
-    void IAttackTargetingContext.StartAttackRoutine()
+    void IAttackTargetingContext.HideAttackTimer()
     {
-        attackRoutine =
-            StartCoroutine(
-                resolver.Run());
+        RpcHideSharedAttackTimer();
+    }
+
+    void IAttackTargetingContext.StartAttackRoutineDelayed()
+    {
+        if (attackRoutine != null)
+            StopCoroutine(attackRoutine);
+
+        attackRoutine = StartCoroutine(ResolveAttackAfterDelay());
+    }
+
+    private System.Collections.IEnumerator ResolveAttackAfterDelay()
+    {
+        yield return new WaitForSeconds(attackResolutionDelay);
+        attackRoutine = StartCoroutine(resolver.Run());
     }
 }

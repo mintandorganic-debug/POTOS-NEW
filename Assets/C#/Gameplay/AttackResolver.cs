@@ -6,7 +6,6 @@ public class AttackResolver
 {
     private readonly IAttackResolverContext context;
     private readonly AttackState state;
-    private readonly float defenseTime;
 
     public AttackResolver(
         IAttackResolverContext context,
@@ -15,214 +14,66 @@ public class AttackResolver
     {
         this.context = context;
         this.state = state;
-        this.defenseTime = defenseTime;
-
-        GameLog.Write(
-            "AttackResolver",
-            $"Created defenseTime={defenseTime}");
     }
 
     public IEnumerator Run()
     {
-        GameLog.Write(
-            "AttackResolver",
-            $"AttackDelayRoutine start defenseTime={defenseTime}");
+        Player victim = state.Target != null
+            ? state.Target.GetComponentInParent<Player>()
+            : null;
 
-        Player victim =
-            state.Target != null
-                ? state.Target.GetComponentInParent<Player>()
-                : null;
-
-        if (victim == null)
+        if (victim == null || state.Card == null || state.Attacker == null)
         {
-            GameLog.Write(
-                "AttackResolver",
-                "AttackDelayRoutine failed: victim is null, cancelling");
-
             context.CancelSequence();
             yield break;
         }
 
-        NetworkConnectionToClient victimConnection =
-            victim.netIdentity.connectionToClient;
+        Card defenseCard = state.DefenseCard;
 
-        if (victimConnection != null)
+        if (defenseCard != null)
         {
-            GameLog.Write(
-                "AttackResolver",
-                $"AttackDelayRoutine calling TargetShowDefenseTimer victim={victim.netId} time={defenseTime}");
+            Player defender = state.Defender != null
+                ? state.Defender
+                : victim;
 
-            context.ShowDefenseTimer(
-                victimConnection,
-                defenseTime);
-        }
+            context.StartDefenseSequence(
+                defenseCard,
+                defender);
 
-        float remainingTime =
-            defenseTime;
-
-        while (remainingTime > 0f)
-        {
-            if (!state.IsActive ||
-                state.Card == null ||
-                state.Attacker == null ||
-                state.Target == null)
-            {
-                GameLog.Write(
-                    "AttackResolver",
-                    $"AttackDelayRoutine interrupted: sequence changed during defense window isActive={state.IsActive} remaining={remainingTime}");
-
-                if (victimConnection != null)
-                {
-                    GameLog.Write(
-                        "AttackResolver",
-                        $"AttackDelayRoutine calling TargetHideDefenseTimer victim={(victim != null ? victim.netId.ToString() : "NULL")}");
-
-                    context.HideDefenseTimer(
-                        victimConnection);
-                }
-
-                yield break;
-            }
-
-            remainingTime -=
-                Time.deltaTime;
-
-            if (victimConnection != null)
-            {
-                context.SetDefenseTimer(
-                    victimConnection,
-                    remainingTime);
-            }
-
-            yield return null;
-        }
-
-        GameLog.Write(
-            "AttackResolver",
-            "AttackDelayRoutine defense window elapsed");
-
-        if (victimConnection != null)
-        {
-            GameLog.Write(
-                "AttackResolver",
-                $"AttackDelayRoutine calling TargetHideDefenseTimer victim={(victim != null ? victim.netId.ToString() : "NULL")}");
-
-            context.HideDefenseTimer(
-                victimConnection);
-        }
-
-        if (!state.IsActive ||
-            state.Card == null ||
-            state.Attacker == null ||
-            state.Target == null)
-        {
-            GameLog.Write(
-                "AttackResolver",
-                $"AttackDelayRoutine end: sequence no longer valid after timer isActive={state.IsActive}");
-
+            context.ReleaseAttackRoutine();
             yield break;
         }
 
-        Card card =
-            state.Card;
-
-        Player attackPlayer =
-            state.Attacker;
-
-        PlayerInteractable attackTarget =
-            state.Target;
-
-        Player targetPlayer =
-            attackTarget.GetComponentInParent<Player>();
-
-        if (targetPlayer == null)
-        {
-            GameLog.Write(
-                "AttackResolver",
-                "AttackDelayRoutine failed: targetPlayer is null, cancelling");
-
-            context.CancelSequence();
-            yield break;
-        }
-
-        GameMaster gameMaster =
-            GameMaster.Instance;
-
-        if (gameMaster == null)
-        {
-            GameLog.Write(
-                "AttackResolver",
-                "AttackDelayRoutine failed: GameMaster.Instance is null, cancelling");
-
-            context.CancelSequence();
-            yield break;
-        }
-
-        if (!gameMaster.SkipDefense(
-                targetPlayer))
-        {
-            GameLog.Write(
-                "AttackResolver",
-                $"AttackDelayRoutine failed: GameMaster.SkipDefense returned false targetPlayer={targetPlayer.netId}, cancelling");
-
-            context.CancelSequence();
-            yield break;
-        }
-
-        GameLog.Write(
-            "AttackResolver",
-            $"AttackDelayRoutine defense skipped, applying attack card={(card.Data != null ? card.Data.name : "NULL")} attacker={attackPlayer.netId} targetPlayer={targetPlayer.netId}");
-
-        GameLog.Write(
-            "AttackResolver",
-            $"AttackDelayRoutine calling RpcTriggerAttackAnimation attacker={attackPlayer.netId}");
+        Card card = state.Card;
+        Player attacker = state.Attacker;
 
         context.TriggerAttackAnimation(
-            attackPlayer.netIdentity);
-
-        attackTarget.Attack(
-            card,
-            attackPlayer);
+            attacker.netIdentity,
+            false,
+            victim.netIdentity);
+        state.Target.Attack(card, attacker);
 
         AttackSequence.Instance?.RpcPlaySequenceAudio(
             AttackSequence.GetCardAudioKey(card),
             1,
-            attackPlayer != null ? attackPlayer.netIdentity : null);
+            attacker.netIdentity);
 
         if (card.Data != null &&
-            card.Data.CardClass !=
-                Card.CardClass.AttackSteal &&
+            card.Data.CardClass != Card.CardClass.AttackSteal &&
             card.Data.cardEffect != null)
         {
-            GameLog.Write(
-                "AttackResolver",
-                $"AttackDelayRoutine applying card effect to target card={card.Data.name} targetPlayer={targetPlayer.netId}");
-
-            card.Data.cardEffect.ApplyEffectToTarget(
-                targetPlayer);
+            card.Data.cardEffect.ApplyEffectToTarget(victim);
         }
 
-        if (victimConnection != null)
+        if (victim.netIdentity.connectionToClient != null)
         {
-            GameLog.Write(
-                "AttackResolver",
-                $"AttackDelayRoutine calling TargetStartDamagePass victim={targetPlayer.netId}");
-
             context.StartDamagePass(
-                victimConnection,
-                targetPlayer.netIdentity);
+                victim.netIdentity.connectionToClient,
+                victim.netIdentity);
         }
 
-        context.StartAttackVortex(
-            card,
-            attackPlayer);
-
+        context.StartAttackVortex(card, attacker);
         context.ReleaseAttackRoutine();
-
-        GameLog.Write(
-            "AttackResolver",
-            "AttackDelayRoutine end: attack applied");
-
         yield break;
     }
 }

@@ -249,11 +249,12 @@ public class AttackSelection
         }
 
         if (player == null ||
-            player != selectedTarget)
+            !context.Players.Contains(player) ||
+            player == context.Players[context.CurrentPlayerIndex])
         {
             GameLog.Write(
                 "AttackSelection",
-                $"SelectDefense rejected: player is not the selected target player={(player != null ? player.netId.ToString() : "NULL")} selectedTarget={selectedTarget.netId}");
+                $"SelectDefense rejected: player is not an eligible defender player={(player != null ? player.netId.ToString() : "NULL")}");
 
             return false;
         }
@@ -331,21 +332,13 @@ public class AttackSelection
             return false;
         }
 
-        if (selectedTarget == null ||
-            player == null)
+        if (player == null ||
+            !context.Players.Contains(player) ||
+            player == context.Players[context.CurrentPlayerIndex])
         {
             GameLog.Write(
                 "AttackSelection",
-                $"SkipDefense rejected: selectedTarget or player is null selectedTargetNull={selectedTarget == null} playerNull={player == null}");
-
-            return false;
-        }
-
-        if (player != selectedTarget)
-        {
-            GameLog.Write(
-                "AttackSelection",
-                $"SkipDefense rejected: player is not the selected target player={player.netId} selectedTarget={selectedTarget.netId}");
+                $"SkipDefense rejected: player is not an eligible defender player={(player != null ? player.netId.ToString() : "NULL")}");
 
             return false;
         }

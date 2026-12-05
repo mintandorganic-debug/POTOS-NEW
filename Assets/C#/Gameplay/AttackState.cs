@@ -4,6 +4,10 @@ public class AttackState
 
     public Player Attacker { get; set; }
 
+    public Card DefenseCard { get; set; }
+
+    public Player Defender { get; set; }
+
     public PlayerInteractable Target { get; set; }
 
     public bool IsActive { get; set; }
@@ -18,6 +22,8 @@ public class AttackState
 
         Card = card;
         Attacker = attacker;
+        DefenseCard = null;
+        Defender = null;
         Target = null;
         IsActive = true;
     }
@@ -29,6 +35,8 @@ public class AttackState
             $"Reset card={(Card != null && Card.Data != null ? Card.Data.name : "NULL")} attacker={(Attacker != null ? Attacker.netId.ToString() : "NULL")} target={(Target != null ? Target.name : "NULL")} wasActive={IsActive}");
 
         Card = null;
+        DefenseCard = null;
+        Defender = null;
         Attacker = null;
         Target = null;
         IsActive = false;

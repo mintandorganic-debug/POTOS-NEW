@@ -259,7 +259,15 @@ public class Card : InteractableObject
 
         bool shouldBeAvailable;
 
-        if (phase == GameMaster.GamePhase.Defense)
+        if (phase == GameMaster.GamePhase.SelectTarget)
+        {
+            // The attack card has already been selected and is about to enter
+            // roulette. Keep it available; defence cards must also remain
+            // available for the other players.
+            shouldBeAvailable =
+                cardData != null;
+        }
+        else if (phase == GameMaster.GamePhase.Defense)
         {
             shouldBeAvailable =
                 cardData != null &&
@@ -1071,9 +1079,14 @@ public class Card : InteractableObject
                 return player.SeatIndex ==
                        gameMaster.CurrentPlayerIndex;
 
+            case GameMaster.GamePhase.SelectTarget:
             case GameMaster.GamePhase.Defense:
-                return gameMaster.SelectedTarget ==
-                       player;
+                // SelectedTarget is server-only AttackSelection state, not a SyncVar.
+                // Client-side eligibility must use replicated phase/seat information;
+                // the server validates the owner and actual target on submission.
+                return cardData != null &&
+                       cardData.CardClass == CardClass.Defence &&
+                       player.SeatIndex != gameMaster.CurrentPlayerIndex;
 
             default:
                 return false;

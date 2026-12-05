@@ -36,6 +36,12 @@ public class ReactionInvoker : StateMachineBehaviour
 
     private void TriggerVictimReaction(Animator animator)
     {
+        if (AttackSequence.Instance == null)
+        {
+            GameLog.Write("ReactionInvoker", "AttackSequence.Instance is null");
+            return;
+        }
+
         // Trigger lamp based on weapon type
         if (AttackSequence.Instance.Lamp != null)
         {
@@ -81,6 +87,32 @@ public class ReactionInvoker : StateMachineBehaviour
 
         GameLog.Write("ReactionInvoker", $"Triggering victim reaction: victim={victim.netId} frame={targetFrame} id={id}");
 
+        Card selectedCard =
+            AttackSequence.Instance.SelectedCard;
+
+        if (selectedCard != null &&
+            selectedCard.Data != null &&
+            selectedCard.Data.CardClass == Card.CardClass.Defence)
+        {
+            // The server already sent TriggerLose to the attacker and TriggerWin
+            // to the defender. This callback belongs to the old hit reaction and
+            // must not replay either animation for a blocked attack.
+            GameLog.Write(
+                "ReactionInvoker",
+                "Skipping hit reaction: attack was successfully blocked");
+            return;
+        }
+
+        if (selectedCard == null ||
+            selectedCard.Data == null)
+        {
+            GameLog.Write(
+                "ReactionInvoker",
+                "Skipping damage reaction: selected attack card is null");
+
+            return;
+        }
+
         switch (id)
         {
             case "WHISKEY":
@@ -92,7 +124,7 @@ public class ReactionInvoker : StateMachineBehaviour
         }
         victim.animator.StartReactionAnimation(id);
 
-        
+
     }
 
     public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)

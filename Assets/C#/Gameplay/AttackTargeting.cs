@@ -101,11 +101,21 @@ public class AttackTargeting
 
         state.Target = target;
 
+        if (GameMaster.Instance == null ||
+            !GameMaster.Instance.SelectTarget(targetPlayer))
+        {
+            state.Target = null;
+
+            GameLog.Write(
+                "AttackTargeting",
+                $"SetTarget rejected: GameMaster.SelectTarget failed targetPlayer={targetPlayer.netId}");
+
+            return;
+        }
+
         GameLog.Write(
             "AttackTargeting",
             $"SetTarget target set target={target.name} targetPlayer={targetPlayer.netId} attacker={state.Attacker.netId}");
-
-        targetTimer.Stop();
 
         roulette.SetTarget(
             target.EnemyCardMarker,
@@ -147,45 +157,13 @@ public class AttackTargeting
             return;
         }
 
-        GameMaster gameMaster =
-            GameMaster.Instance;
-
-        if (gameMaster == null)
-        {
-            GameLog.Write(
-                "AttackTargeting",
-                "OnRouletteReachedTarget failed: GameMaster.Instance is null, cancelling");
-
-            context.CancelSequence();
-            return;
-        }
-
-        // The target becomes the actual game target only after
-        // the roulette has reached and stopped at the target.
-        if (!gameMaster.SelectTarget(
-                victim))
-        {
-            GameLog.Write(
-                "AttackTargeting",
-                $"OnRouletteReachedTarget failed: GameMaster.SelectTarget returned false victim={victim.netId}, cancelling");
-
-            context.CancelSequence();
-            return;
-        }
-
-        if (context.HasAttackRoutine)
-        {
-            GameLog.Write(
-                "AttackTargeting",
-                "OnRouletteReachedTarget stopping previous attackRoutine");
-
-            context.StopAttackRoutine();
-        }
+        targetTimer.Stop();
+        context.HideAttackTimer();
 
         GameLog.Write(
             "AttackTargeting",
-            $"OnRouletteReachedTarget starting AttackDelayRoutine victim={victim.netId}");
+            $"OnRouletteReachedTarget completed victim={victim.netId}; starting resolution delay");
 
-        context.StartAttackRoutine();
+        context.StartAttackRoutineDelayed();
     }
 }

@@ -210,6 +210,27 @@ public class PlayerAnimator : MonoBehaviour
             0);
     }
 
+    public void TriggerLose()
+    {
+        animator.SetTrigger(
+            "Lose");
+    }
+
+    public void TriggerWin()
+    {
+        animator.SetTrigger(
+            "Win");
+    }
+
+    public void ResetActionAnimationState()
+    {
+        pendingAttackAftermath = false;
+
+        animator.ResetTrigger("Attack");
+        animator.SetInteger("ActionId", 0);
+        animator.SetInteger("ReactionId", 0);
+    }
+
     public void DiscardAnimationStarted()
     {
         if (pendingAttackAftermath)

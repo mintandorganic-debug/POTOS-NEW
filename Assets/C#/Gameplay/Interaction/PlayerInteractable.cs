@@ -5,7 +5,6 @@ public class PlayerInteractable : InteractableObject
     [Header("Visual")]
     [SerializeField] private SkinnedMeshRenderer targetRenderer;
     [SerializeField] private GameObject enemyCanvas;
-
     [SerializeField] private Transform enemyCardMarker;
 
     private static readonly int FresnelEnabled =
@@ -117,11 +116,15 @@ public class PlayerInteractable : InteractableObject
             "PlayerInteractable",
             $"OnLookEnter object={name} phase={(GameMaster.Instance != null ? GameMaster.Instance.CurrentPhase.ToString() : "NULL")}");
 
+        // HUD is local and lives on the scene object. Show the value before
+        // checking the optional character highlight renderer.
+        HudController.Instance?.ShowPlayerChips(this);
+
         if (targetRenderer == null)
         {
             GameLog.Write(
                 "PlayerInteractable",
-                $"OnLookEnter ignored object={name}: targetRenderer is NULL");
+                $"OnLookEnter highlight skipped object={name}: targetRenderer is NULL");
 
             return;
         }
@@ -162,6 +165,9 @@ public class PlayerInteractable : InteractableObject
             "PlayerInteractable",
             $"OnLookExit object={name}");
 
+        // Always clear the local HUD, even if the optional renderer is missing.
+        HudController.Instance?.HidePlayerChips();
+
         if (targetRenderer == null)
         {
             GameLog.Write(
@@ -185,4 +191,9 @@ public class PlayerInteractable : InteractableObject
 
         targetRenderer.SetPropertyBlock(mpb);
     }
+
 }
+
+
+
+

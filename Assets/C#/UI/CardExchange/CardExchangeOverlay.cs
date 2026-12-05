@@ -31,7 +31,7 @@ public static class CardExchangeOverlay
         var art = artRect.gameObject.AddComponent<RawImage>();
         art.raycastTarget = false;
         var template = artRect.gameObject.AddComponent<CardExchangeCard>();
-        template.Configure(art);
+        template.Configure(art, back);
         artRect.gameObject.SetActive(false);
 
         var timer = Label(overlay, "Timer", "", new Vector2(0.5f, 1), new Vector2(0, -47), new Vector2(150, 28));

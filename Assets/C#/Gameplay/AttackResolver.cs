@@ -28,6 +28,17 @@ public class AttackResolver
             yield break;
         }
 
+        // Resolve chip theft once per attack, before the defense branch.
+        // A resolver coroutine can be entered more than once while the
+        // roulette/defense flow is changing state.
+        if (!state.ChipsStealResolved)
+        {
+            state.ChipsStealResolved = true;
+            context.StealChips(
+                state.Attacker,
+                victim);
+        }
+
         Card defenseCard = state.DefenseCard;
 
         if (defenseCard != null)
@@ -67,9 +78,16 @@ public class AttackResolver
 
         if (victim.netIdentity.connectionToClient != null)
         {
+            int shaderIn =
+                card.Data != null &&
+                card.Data.ActionId == "WHISKEY"
+                    ? 1
+                    : 0;
+
             context.StartDamagePass(
                 victim.netIdentity.connectionToClient,
-                victim.netIdentity);
+                victim.netIdentity,
+                shaderIn);
         }
 
         context.StartAttackVortex(card, attacker);

@@ -8,6 +8,8 @@ public class AttackState
 
     public Player Defender { get; set; }
 
+    public bool ChipsStealResolved { get; set; }
+
     public PlayerInteractable Target { get; set; }
 
     public bool IsActive { get; set; }
@@ -24,6 +26,7 @@ public class AttackState
         Attacker = attacker;
         DefenseCard = null;
         Defender = null;
+        ChipsStealResolved = false;
         Target = null;
         IsActive = true;
     }
@@ -37,6 +40,7 @@ public class AttackState
         Card = null;
         DefenseCard = null;
         Defender = null;
+        ChipsStealResolved = false;
         Attacker = null;
         Target = null;
         IsActive = false;

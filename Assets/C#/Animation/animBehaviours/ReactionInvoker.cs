@@ -113,15 +113,9 @@ public class ReactionInvoker : StateMachineBehaviour
             return;
         }
 
-        switch (id)
-        {
-            case "WHISKEY":
-                victim.StartDamagePass(1);
-                break;
-            default:
-                victim.StartDamagePass(0);
-                break;
-        }
+        // DamagePass is started by AttackSequence.TargetStartDamagePass on
+        // the victim's owning client. Do not start it here: ReactionInvoker
+        // runs on every client observing the attack animation.
         victim.animator.StartReactionAnimation(id);
 
 

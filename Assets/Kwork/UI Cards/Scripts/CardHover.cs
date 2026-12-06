@@ -33,7 +33,7 @@ namespace CardCarouselUI
         [SerializeField] private float shakeSpeed = 30f;
         [SerializeField] private float shakeDuration = 0.25f;
         [SerializeField] private float shakeStrength = 5f;
-    
+
         [Header("Status Icons")]
         [SerializeField] private CanvasGroup statusIconsGroup;
         [SerializeField] private GameObject[] statusIcons;
@@ -160,7 +160,7 @@ namespace CardCarouselUI
             isPointerInside = true;
 
             if (isMissingCard) StartShake();
-        
+
             if (!isInteractable) return;
 
             if (Time.unscaledTime - enabledTime >= 0.25f)
@@ -257,7 +257,7 @@ namespace CardCarouselUI
             if (state)
             {
                 StartShake();
-            
+
                 if (useVFXEffect)
                 {
                     StartVFX();
@@ -284,8 +284,8 @@ namespace CardCarouselUI
         private void StartShake()
         {
             if (visualRoot == null) return;
-        
-            if(shakeCoroutine != null) StopCoroutine(shakeCoroutine);
+
+            if (shakeCoroutine != null) StopCoroutine(shakeCoroutine);
 
             shakeCoroutine = StartCoroutine((AnimateShkae()));
         }
@@ -303,16 +303,16 @@ namespace CardCarouselUI
                 float angle = Mathf.Sin(time * shakeSpeed) *
                               shakeStrength *
                               fade;
-            
+
                 visualRoot.localRotation = Quaternion.Euler(0, 0, angle);
-            
+
                 yield return null;
             }
-        
+
             visualRoot.localRotation = Quaternion.identity;
             shakeCoroutine = null;
         }
-    
+
         private void UpdateStatusIcons()
         {
             if (statusIconsGroup == null) return;
@@ -357,9 +357,6 @@ namespace CardCarouselUI
 
         private IEnumerator AnimateHover(bool hover)
         {
-            if (hover && cardImage != null)
-                cardImage.sprite = categoryIconSprite;
-
             if (hover && descriptionGroup != null)
                 descriptionGroup.gameObject.SetActive(true);
 
@@ -372,6 +369,18 @@ namespace CardCarouselUI
             Vector3 startImageScale = imageRoot != null
                 ? imageRoot.localScale
                 : Vector3.one;
+
+            if (hover && cardImage != null)
+            {
+                // Set the category sprite and its initial scale immediately.
+                // The coroutine will animate from 1.7 to categoryIconScale.
+                cardImage.sprite = categoryIconSprite;
+                cardImage.transform.localScale = Vector3.one * 1.7f;
+                startImageScale = Vector3.one * 1.7f;
+
+                if (imageRoot != null)
+                    imageRoot.localScale = startImageScale;
+            }
 
             Vector2 startImagePosition = imageRoot != null
                 ? imageRoot.anchoredPosition
@@ -427,6 +436,22 @@ namespace CardCarouselUI
                     cardImage.sprite = hover
                         ? categoryIconSprite
                         : baseSprite;
+
+                    // Swap the sprite at the midpoint. The category icon must
+                    // immediately shrink to 1.7, then continue smoothly toward
+                    // the configured categoryIconScale during the remainder of
+                    // the coroutine.
+                    Vector3 immediateScale = hover
+                        ? Vector3.one * 1.7f
+                        : imageBaseScale;
+
+                    cardImage.transform.localScale = immediateScale;
+
+                    if (imageRoot != null)
+                    {
+                        imageRoot.localScale = immediateScale;
+                        startImageScale = immediateScale;
+                    }
 
                     spriteChanged = true;
                 }
@@ -590,7 +615,7 @@ namespace CardCarouselUI
             if (frameMaterial != null && frameMaterial.HasProperty(sweepProperty))
                 frameMaterial.SetFloat(sweepProperty, sweepStart);
         }
-    
+
         public void ResetVisual()
         {
             isHovered = false;
@@ -618,9 +643,9 @@ namespace CardCarouselUI
                 statusIconsGroup.alpha = 0f;
                 statusIconsGroup.gameObject.SetActive(false);
             }
-        
+
         }
-    
+
         public void CacheBaseSprite()
         {
             if (cardImage == null)

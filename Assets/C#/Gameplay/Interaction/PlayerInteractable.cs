@@ -112,6 +112,37 @@ public class PlayerInteractable : InteractableObject
 
     public override void OnLookEnter()
     {
+        Player targetPlayer =
+            GetComponent<Player>();
+
+        if (targetPlayer == null)
+            targetPlayer = GetComponentInParent<Player>();
+
+        Player localPlayer =
+            Player.LocalPlayer;
+        GameMaster gameMaster =
+            GameMaster.Instance;
+
+        bool isAttackTargetSelection =
+            targetPlayer != null &&
+            targetPlayer != localPlayer &&
+            localPlayer != null &&
+            gameMaster != null &&
+            gameMaster.CurrentPhase == GameMaster.GamePhase.SelectTarget &&
+            localPlayer.SeatIndex == gameMaster.CurrentPlayerIndex;
+
+        Debug.Log(
+            $"[PlayerTargetLook] object={name} target={(targetPlayer != null ? targetPlayer.netId.ToString() : "NULL")} local={(localPlayer != null ? localPlayer.netId.ToString() : "NULL")} phase={(gameMaster != null ? gameMaster.CurrentPhase.ToString() : "NULL")} active={isAttackTargetSelection}",
+            this);
+
+        if (isAttackTargetSelection &&
+            AttackSequence.Instance != null)
+        {
+            AttackSequence.Instance.CmdSetTargetPreview(
+                netIdentity,
+                true);
+        }
+
         GameLog.Write(
             "PlayerInteractable",
             $"OnLookEnter object={name} phase={(GameMaster.Instance != null ? GameMaster.Instance.CurrentPhase.ToString() : "NULL")}");
@@ -161,6 +192,19 @@ public class PlayerInteractable : InteractableObject
 
     public override void OnLookExit()
     {
+        Player targetPlayer =
+            GetComponent<Player>();
+
+        if (targetPlayer == null)
+            targetPlayer = GetComponentInParent<Player>();
+
+        if (AttackSequence.Instance != null)
+        {
+            AttackSequence.Instance.CmdSetTargetPreview(
+                netIdentity,
+                false);
+        }
+
         GameLog.Write(
             "PlayerInteractable",
             $"OnLookExit object={name}");

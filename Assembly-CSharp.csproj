@@ -76,6 +76,7 @@
     <Compile Include="Assets\C#\Gameplay\Player\IBankStore.cs" />
     <Compile Include="Assets\C#\Gameplay\Dice\IDiceThrowHandler.cs" />
     <Compile Include="Assets\C#\Animation\animBehaviours\Attack.cs" />
+    <Compile Include="Assets\C#\Visual\ProgressShaderController.cs" />
     <Compile Include="Assets\C#\Gameplay\Dice\PlayerBankPayout.cs" />
     <Compile Include="Assets\C#\Gameplay\RouletteCardReleaser.cs" />
     <Compile Include="Assets\Kwork\UI Cards\Scripts\Integration\HandCarouselInstaller.cs" />

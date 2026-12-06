@@ -144,7 +144,7 @@ MonoBehaviour:
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 1
-  m_PresetInfoIsWorld: 1
+  m_PresetInfoIsWorld: 0
 --- !u!114 &3413523705809020072
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -842,6 +842,10 @@ PrefabInstance:
     - target: {fileID: 3128590100007893852, guid: 41ddae2059a9f2a46adab59f1da918de, type: 3}
       propertyPath: transitionDuration
       value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5073863797593372707, guid: 41ddae2059a9f2a46adab59f1da918de, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7751995739508661976, guid: 41ddae2059a9f2a46adab59f1da918de, type: 3}
       propertyPath: m_Name

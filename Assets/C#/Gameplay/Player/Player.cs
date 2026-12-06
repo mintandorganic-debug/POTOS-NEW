@@ -34,6 +34,7 @@ public class Player : NetworkBehaviour
 
     [Header("Passes")]
     [SerializeField] public CustomPassVolume DamagePass;
+    [SerializeField] public ProgressShaderController TargetSelectionProgress;
     [SerializeField] float damageDuration;
     [SerializeField] private SpriteRenderer whiskeyOverlayGraphic;
 
@@ -59,7 +60,7 @@ public class Player : NetworkBehaviour
     public int AccessoryMask => accessoryMask;
     public bool HasAnyAccessory => accessoryMask != 0;
 
-    private Coroutine damagePassCoroutine;
+    private ProgressShaderController damageProgressController;
 
     public int SeatIndex =>
         seatIndex;
@@ -78,7 +79,7 @@ public class Player : NetworkBehaviour
     {
         GameLog.Write(
             "Player",
-            $"Awake object={gameObject.name} camera={(camera != null ? camera.name : "NULL")} damagePass={(DamagePass != null ? DamagePass.name : "NULL")} dealerToken={(dealerToken != null ? dealerToken.name : "NULL")}");
+            $"Awake object={gameObject.name} camera={(camera != null ? camera.name : "NULL")} damagePass={(DamagePass != null ? DamagePass.name : "NULL")} targetSelectionProgress={(TargetSelectionProgress != null ? TargetSelectionProgress.name : "NULL")} dealerToken={(dealerToken != null ? dealerToken.name : "NULL")}");
 
         if (camera != null)
         {
@@ -99,8 +100,21 @@ public class Player : NetworkBehaviour
                 $"Awake own camera and audio listener disabled camera={(camera != null ? camera.name : "NULL")}");
         }
 
+        if (TargetSelectionProgress == null)
+        {
+            TargetSelectionProgress =
+                GetComponentInChildren<ProgressShaderController>(true);
+        }
+
+        if (TargetSelectionProgress != null)
+            TargetSelectionProgress.Stop();
+
         if (DamagePass != null)
-            DamagePass.gameObject.SetActive(false);
+        {
+            DamagePass.gameObject.SetActive(true);
+            damageProgressController =
+                DamagePass.GetComponentInChildren<ProgressShaderController>(true);
+        }
 
         if (dealerToken != null)
             dealerToken.SetActive(false);
@@ -651,13 +665,51 @@ public class Player : NetworkBehaviour
 
     // =========================================================
     // PASSES
+    public void SetTargetSelectionHighlight(bool active)
+    {
+        Debug.Log(
+            $"[PlayerTargetSelection] player={netId} active={active} controller={(TargetSelectionProgress != null ? TargetSelectionProgress.name : "NULL")}",
+            this);
+        if (TargetSelectionProgress == null)
+        {
+            TargetSelectionProgress =
+                GetComponentInChildren<ProgressShaderController>(true);
+        }
+
+        if (TargetSelectionProgress == null)
+        {
+            GameLog.Write(
+                "Player",
+                $"SetTargetSelectionHighlight skipped: controller is NULL player={netId} active={active}");
+            return;
+        }
+
+        GameLog.Write(
+            "Player",
+            $"SetTargetSelectionHighlight player={netId} active={active} controller={TargetSelectionProgress.name}");
+
+        if (active)
+        {
+            TargetSelectionProgress.StartContinuous();
+        }
+        else
+        {
+            TargetSelectionProgress.StopContinuous();
+            TargetSelectionProgress.SetProgressImmediate(0f);
+        }
+    }
+
     // =========================================================
 
     public void StartDamagePass(int shaderIn)
     {
+        // A resolved attack always ends target-preview mode on the victim
+        // before starting the hit/one-shot effect.
+        SetTargetSelectionHighlight(false);
+
         GameLog.Write(
             "Player",
-            $"StartDamagePass player={netId} damagePass={(DamagePass != null ? DamagePass.name : "NULL")} alreadyRunning={damagePassCoroutine != null} duration={damageDuration}");
+            $"StartDamagePass player={netId} damagePass={(DamagePass != null ? DamagePass.name : "NULL")} controller={(damageProgressController != null ? damageProgressController.name : "NULL")} shaderIn={shaderIn}");
 
         if (DamagePass == null)
         {
@@ -668,36 +720,30 @@ public class Player : NetworkBehaviour
             return;
         }
 
-        if (damagePassCoroutine != null)
-            StopCoroutine(damagePassCoroutine);
-
+        // The damage pass remains enabled. A hit is represented by a one-shot
+        // _Progress animation on the controller, not by toggling the volume.
         if (shaderIn == 0)
         {
-            damagePassCoroutine = StartCoroutine(DamagePassRoutine());
+            if (damageProgressController == null)
+            {
+                damageProgressController =
+                    DamagePass.GetComponentInChildren<ProgressShaderController>(true);
+            }
+
+            if (damageProgressController != null)
+            {
+                damageProgressController.PlayOneShot();
+                return;
+            }
+
+            GameLog.Write(
+                "Player",
+                $"StartDamagePass skipped: ProgressShaderController is NULL player={netId}");
         }
         else if (shaderIn == 1)
         {
             StartWiskeyPass();
         }
-    }
-
-    private IEnumerator DamagePassRoutine()
-    {
-        GameLog.Write(
-            "Player",
-            $"DamagePassRoutine start player={netId} duration={damageDuration}");
-
-        DamagePass.gameObject.SetActive(true);
-
-        yield return new WaitForSeconds(damageDuration);
-
-        DamagePass.gameObject.SetActive(false);
-
-        damagePassCoroutine = null;
-
-        GameLog.Write(
-            "Player",
-            $"DamagePassRoutine end player={netId}");
     }
 
     [Server]

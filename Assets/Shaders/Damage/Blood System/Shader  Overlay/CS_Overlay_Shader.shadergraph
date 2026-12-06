@@ -1628,6 +1628,20 @@
                 },
                 "m_SlotId": 1498195370
             }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "e154f6fd26ce4d46927fea3a8819e400"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "1fd588a59741447a9a2ed679d7920fc2"
+                },
+                "m_SlotId": 0
+            }
         }
     ],
     "m_VertexContext": {

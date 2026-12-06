@@ -834,6 +834,7 @@ MonoBehaviour:
   attackResolutionDelay: 1
   stealActionTime: 5
   stealCoinsAmount: 5
+  stealChipsAmount: 20
   stealCoinsRainDuration: 5
   Lamp: {fileID: 1797006003}
 --- !u!114 &217578980
@@ -8427,7 +8428,7 @@ MonoBehaviour:
   - category: 0
     template: {fileID: 1750833286745146772, guid: 41ddae2059a9f2a46adab59f1da918de, type: 3}
   - category: 2
-    template: {fileID: 1750833286745146772, guid: a34c728889050564a8d904584bab5a4e, type: 3}
+    template: {fileID: 1750833286745146772, guid: 526a86a784501574bb7d6faba7a2499f, type: 3}
   sortingOrder: 50
   planeDistance: 0.1
   referenceResolution: {x: 1920, y: 1080}

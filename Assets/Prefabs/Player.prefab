@@ -1741,7 +1741,7 @@ PositionConstraint:
   m_Enabled: 1
   serializedVersion: 2
   m_Weight: 1
-  m_TranslationAtRest: {x: 0.1701568, y: 0.01780498, z: 0.5968414}
+  m_TranslationAtRest: {x: 0.17015684, y: 0.01780498, z: 0.5968414}
   m_TranslationOffset: {x: 0, y: 0, z: 0}
   m_AffectTranslationX: 1
   m_AffectTranslationY: 1
@@ -13996,6 +13996,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 359535267948118970}
+  - component: {fileID: 1680173884508561349}
   - component: {fileID: 7350049714606266310}
   m_Layer: 5
   m_Name: Damage
@@ -14003,7 +14004,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &359535267948118970
 Transform:
   m_ObjectHideFlags: 0
@@ -14019,6 +14020,28 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5592711198170893627}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1680173884508561349
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6326843386202411792}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1065cd176b69ae42a9ead880273980e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ProgressShaderController
+  targetRenderer: {fileID: 0}
+  customPassVolume: {fileID: 7350049714606266310}
+  materialIndex: 0
+  progressProperty: _Progress
+  continuousMaximumProgress: 0.15
+  continuousPeriod: 1
+  oneShotMaximumProgress: 1
+  oneShotPeriod: 2
+  playContinuousOnEnable: 0
+  useUnscaledTime: 0
 --- !u!114 &7350049714606266310
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -20715,6 +20738,7 @@ MonoBehaviour:
   - {fileID: 2577483468616903178}
   accesoryVfxes: []
   DamagePass: {fileID: 7350049714606266310}
+  TargetSelectionProgress: {fileID: 1680173884508561349}
   damageDuration: 2
   whiskeyOverlayGraphic: {fileID: 5376325573948535587}
 --- !u!114 &4278961278595012238
@@ -21197,8 +21221,8 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   availableDenominations: 010000000a0000003200000064000000
-  initialCoins: 2
-  initialChips: 4
+  initialCoins: 50
+  initialChips: 100
   coinsText: {fileID: 7834798533366398405}
   chipsText: {fileID: 5905365683573043124}
   visual: {fileID: 6299426883299767574}

@@ -14,6 +14,7 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     [Header("Steal")]
     [SerializeField] private int stealCoinsAmount = 5;
     [SerializeField] private float stealCoinsRainDuration = 5f;
+    [SerializeField] private int stealChipsAmount = 20;
 
     [SerializeField] public Animator Lamp;
 
@@ -86,7 +87,7 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
         GameLog.Write(
             "AttackSequence",
-            $"Awake Instance set timing: targetSelectionTime={targetSelectionTime} targetActionTime={targetActionTime} stealActionTime={stealActionTime} stealCoinsAmount={stealCoinsAmount} stealCoinsRainDuration={stealCoinsRainDuration}");
+            $"Awake Instance set timing: targetSelectionTime={targetSelectionTime} targetActionTime={targetActionTime} stealActionTime={stealActionTime} stealCoinsAmount={stealCoinsAmount} stealChipsAmount={stealChipsAmount} stealCoinsRainDuration={stealCoinsRainDuration}");
 
         steal =
             new StealPhase(
@@ -200,6 +201,64 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
         commands.SetTargetRequested(
             targetIdentity,
             sender);
+    }
+
+    [Command(requiresAuthority = false)]
+    public void CmdSetTargetPreview(
+        NetworkIdentity targetIdentity,
+        bool active,
+        NetworkConnectionToClient sender = null)
+    {
+        if (!isServer || sender == null || targetIdentity == null)
+            return;
+
+        Player requester =
+            AttackValidator.FindPlayerByConnection(sender);
+        Player target =
+            targetIdentity.GetComponent<Player>();
+
+        bool valid =
+            requester != null &&
+            target != null &&
+            requester != target &&
+            GameMaster.Instance != null &&
+            GameMaster.Instance.CurrentPhase == GameMaster.GamePhase.SelectTarget &&
+            requester.SeatIndex == GameMaster.Instance.CurrentPlayerIndex;
+
+        Debug.Log(
+            $"[TargetPreviewServer] requester={(requester != null ? requester.netId.ToString() : "NULL")} target={(target != null ? target.netId.ToString() : "NULL")} active={active} valid={valid}",
+            this);
+
+        if (!valid || target.netIdentity.connectionToClient == null)
+        {
+            Debug.Log(
+                $"[TargetPreviewServer] preview not sent: connection={(target != null && target.netIdentity.connectionToClient != null)} valid={valid}",
+                this);
+            return;
+        }
+
+        TargetSetTargetPreview(
+            target.netIdentity.connectionToClient,
+            target.netIdentity,
+            active);
+    }
+
+    [TargetRpc]
+    private void TargetSetTargetPreview(
+        NetworkConnectionToClient connection,
+        NetworkIdentity targetIdentity,
+        bool active)
+    {
+        Player target =
+            targetIdentity != null
+                ? targetIdentity.GetComponent<Player>()
+                : null;
+
+        Debug.Log(
+            $"[TargetPreviewClient] target={(target != null ? target.netId.ToString() : "NULL")} active={active}",
+            this);
+
+        target?.SetTargetSelectionHighlight(active);
     }
 
     [Command(requiresAuthority = false)]
@@ -319,6 +378,44 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     // =========================================================
 
     [Server]
+    private void StealChips(
+        Player attacker,
+        Player victim)
+    {
+        if (attacker == null ||
+            victim == null ||
+            attacker == victim)
+        {
+            GameLog.Write(
+                "AttackSequence",
+                "StealChips skipped: invalid attacker or victim");
+            return;
+        }
+
+        PlayerBank attackerBank =
+            attacker.GetComponentInChildren<PlayerBank>(true);
+        PlayerBank victimBank =
+            victim.GetComponentInChildren<PlayerBank>(true);
+
+        if (attackerBank == null ||
+            victimBank == null)
+        {
+            GameLog.Write(
+                "AttackSequence",
+                $"StealChips skipped: bank missing attackerBankNull={attackerBank == null} victimBankNull={victimBank == null}");
+            return;
+        }
+
+        int transferred = victimBank.TransferChipsTo(
+            attackerBank,
+            stealChipsAmount);
+
+        GameLog.Write(
+            "AttackSequence",
+            $"StealChips completed attacker={attacker.netId} victim={victim.netId} transferred={transferred} attackerTotal={attackerBank.GetTotalChipValue()} victimTotal={victimBank.GetTotalChipValue()}");
+    }
+
+    [Server]
     private void StartAttackVortex(
         Card card,
         Player attackPlayer)
@@ -420,6 +517,9 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
                 ? defenderIdentity.GetComponent<Player>()
                 : null;
 
+        // Attack resolution always ends target-preview pulsing.
+        defender?.SetTargetSelectionHighlight(false);
+
         if (isBlocked)
         {
             player.animator.TriggerLose();
@@ -496,7 +596,8 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
     [TargetRpc]
     private void TargetStartDamagePass(
         NetworkConnectionToClient connection,
-        NetworkIdentity victimIdentity)
+        NetworkIdentity victimIdentity,
+        int shaderIn)
     {
         GameLog.Write(
             "AttackSequence",
@@ -526,6 +627,10 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
         GameLog.Write(
             "AttackSequence",
             $"TargetStartDamagePass starting damage pass victim={victim.netId}");
+
+        // The TargetRpc runs on the victim's client. Start the effect on that
+        // local Player, not on the attacker or on the server-side proxy.
+        victim.StartDamagePass(shaderIn);
     }
 
     // =========================================================
@@ -707,11 +812,22 @@ public class AttackSequence : NetworkBehaviour, IAttackResolverContext, IAttackV
 
     void IAttackResolverContext.StartDamagePass(
         NetworkConnectionToClient connection,
-        NetworkIdentity victimIdentity)
+        NetworkIdentity victimIdentity,
+        int shaderIn)
     {
         TargetStartDamagePass(
             connection,
-            victimIdentity);
+            victimIdentity,
+            shaderIn);
+    }
+
+    void IAttackResolverContext.StealChips(
+        Player attacker,
+        Player victim)
+    {
+        StealChips(
+            attacker,
+            victim);
     }
 
     void IAttackResolverContext.StartAttackVortex(

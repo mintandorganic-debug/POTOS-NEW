@@ -6,8 +6,8 @@ namespace CardCarouselUI
     public enum HandCardCategory
     {
         Attack,
-        Defence,
         Sin,
+        Defence,
         Util
     }
 

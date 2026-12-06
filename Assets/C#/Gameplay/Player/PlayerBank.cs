@@ -1,8 +1,7 @@
 using Mirror;
-using TMPro;
 using System;
-using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 public partial class PlayerBank : NetworkBehaviour, IMoneyRainContext, IBankStore
@@ -107,20 +106,28 @@ public partial class PlayerBank : NetworkBehaviour, IMoneyRainContext, IBankStor
             "PlayerBank",
             $"OnStartServer coins initialized netId={netId} coins={coins}");
 
+        int baseDenomination =
+            availableDenominations.Count > 0
+                ? availableDenominations[0]
+                : 1;
+
         foreach (int denomination in availableDenominations)
         {
             if (GetChipIndex(denomination) == -1)
             {
+                int startingAmount =
+                    denomination == baseDenomination
+                        ? Mathf.Max(0, initialChips)
+                        : 0;
+
                 chips.Add(
                     new ChipAmount(
                         denomination,
-                        Mathf.Max(
-                            0,
-                            initialChips)));
+                        startingAmount));
 
                 GameLog.Write(
                     "PlayerBank",
-                    $"OnStartServer chip entry added netId={netId} denomination={denomination} amount={Mathf.Max(0, initialChips)}");
+                    $"OnStartServer chip entry added netId={netId} denomination={denomination} amount={startingAmount} initialTotal={initialChips}");
             }
             else
             {
@@ -280,6 +287,66 @@ public partial class PlayerBank : NetworkBehaviour, IMoneyRainContext, IBankStor
     {
         return ChipOps.GetChips(
             denomination);
+    }
+
+    [Server]
+    public int TransferChipsTo(
+        PlayerBank recipient,
+        int requestedValue)
+    {
+        if (recipient == null ||
+            recipient == this ||
+            requestedValue <= 0)
+        {
+            return 0;
+        }
+
+        int sourceUnitIndex = GetChipIndex(1);
+        int recipientUnitIndex = recipient.GetChipIndex(1);
+
+        if (sourceUnitIndex < 0 || recipientUnitIndex < 0)
+        {
+            GameLog.Write(
+                "PlayerBank",
+                $"TransferChipsTo rejected: denomination 1 missing source={netId} recipient={recipient.netId}");
+            return 0;
+        }
+
+        int sourceValue = GetTotalChipValue();
+        int transferredValue = Mathf.Min(
+            requestedValue,
+            sourceValue);
+
+        if (transferredValue <= 0)
+            return 0;
+
+        SetAllChipsToBaseValue(
+            sourceValue - transferredValue,
+            sourceUnitIndex);
+        recipient.SetAllChipsToBaseValue(
+            recipient.GetTotalChipValue() + transferredValue,
+            recipientUnitIndex);
+
+        GameLog.Write(
+            "PlayerBank",
+            $"TransferChipsTo completed victim={netId} attacker={recipient.netId} requested={requestedValue} transferred={transferredValue}");
+
+        return transferredValue;
+    }
+
+    [Server]
+    private void SetAllChipsToBaseValue(
+        int value,
+        int baseIndex)
+    {
+        for (int i = 0; i < chips.Count; i++)
+        {
+            ChipAmount entry = chips[i];
+            entry.amount = i == baseIndex
+                ? Mathf.Max(0, value)
+                : 0;
+            chips[i] = entry;
+        }
     }
 
     public bool HasChips(

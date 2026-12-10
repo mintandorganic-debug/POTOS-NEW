@@ -13,6 +13,7 @@ public class Player : NetworkBehaviour
     [SerializeField] private GameObject camera;
     [SerializeField] private GameObject dealerToken;
     [SerializeField] private GameObject enemyCanvas;
+    [SerializeField] private GameObject personalCanvas;
     [SerializeField] private Collider ownCollider;
     [SerializeField] public CameraLook cameraController;
 
@@ -224,6 +225,8 @@ public class Player : NetworkBehaviour
                 listener.enabled = true;
         }
 
+        if (personalCanvas != null)
+            personalCanvas.SetActive(true);
         if (enemyCanvas != null)
             enemyCanvas.SetActive(false);
 
